@@ -29,8 +29,14 @@ def get_pair_counts(ids: list[int]) -> dict[tuple[int, int], int]:
 
     힌트: zip(ids, ids[1:])를 쓰면 인접 쌍을 순회할 수 있습니다.
     """
-    raise NotImplementedError("get_pair_counts를 구현하세요.")
-
+    pairs = []
+    for i in range(len(ids) - 1):
+        pairs.append(ids[i:i + 2])
+    pairs_counts = {}
+    for i in pairs:
+        pairs_counts[tuple(i)] = pairs_counts.get(tuple(i), 0) + 1
+    return pairs_counts
+    
 
 def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     """
