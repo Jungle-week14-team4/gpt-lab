@@ -53,8 +53,24 @@ def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     - 왼쪽부터 훑으면서 매칭되면 두 칸을 건너뜁니다. 겹쳐서 치환하면 안 됩니다.
     - 입력 리스트를 제자리에서 수정하지 말고 새 리스트를 반환하세요.
     """
-
     
+    rtn_list = []
+    cnt = 0
+    
+    while cnt < len(ids) - 1:
+        i, j = ids[cnt], ids[cnt + 1]
+        if pair == (i, j):
+            rtn_list.append(new_id)
+            cnt += 2
+        else:
+            rtn_list.append(ids[cnt])
+            cnt += 1
+    
+    if (cnt == len(ids) - 1):
+        rtn_list.append(ids[cnt])
+        
+    return rtn_list
+            
     
     
 
