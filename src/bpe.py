@@ -34,9 +34,10 @@ def get_pair_counts(ids: list[int]) -> dict[tuple[int, int], int]:
 
     # 인접 쌍 순회
     for i, j in zip(ids, ids[1:]):
-        val = pair_check.get((i, j), 0)
-        val += 1
-        pair_check[(i, j)] = val
+        pair_check[(i, j)] = pair_check.get((i, j), 0) + 1
+        # val = pair_check.get((i, j), 0)
+        # val += 1
+        # pair_check[(i, j)] = val
     
     return pair_check
 
