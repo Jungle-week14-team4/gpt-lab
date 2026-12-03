@@ -33,7 +33,8 @@ def get_pair_counts(ids: list[int]) -> dict[tuple[int, int], int]:
     ids_len = len(ids)
     token_pair = {}
 
-    if not ids_len:
+    if not ids:
+        print("빈 배열")
         return token_pair
 
     for i in range(ids_len - 1):
@@ -62,14 +63,14 @@ def merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     # raise NotImplementedError("merge_pair를 구현하세요.")
 
     ids_idx = 0
+    ids_len = len(ids)
     temp = []
 
-    while ids_idx < len(ids):
-        if ids_idx == len(ids) - 1:
+    while ids_idx < ids_len:
+        if ids_idx == ids_len - 1:
             temp.append(ids[ids_idx])
             break
-
-        if (ids[ids_idx], ids[ids_idx + 1]) == pair:
+        elif (ids[ids_idx], ids[ids_idx + 1]) == pair:
             temp.append(new_id)
             ids_idx += 2
         else:
@@ -126,10 +127,12 @@ class BPETokenizer:
         """
         self._init_special_tokens()
         ids = [b + BYTE_OFFSET for b in corpus.encode("utf-8")]
+
         while len(self.id_to_token) < self.vocab_size:
             # raise NotImplementedError("BPETokenizer.train의 병합 루프를 구현하세요.")
-
             token_pair = get_pair_counts(ids)
+            if not token_pair:
+                return self
 
             biggest_pair_count = 0
             biggest_pair = (0, 0)
@@ -149,7 +152,6 @@ class BPETokenizer:
             self.merges.append(biggest_pair)
 
             ids = merge_pair(ids, biggest_pair, new_id)
-
         return self
 
     def save(self, path):
