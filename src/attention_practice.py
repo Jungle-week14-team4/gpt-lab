@@ -42,7 +42,7 @@ def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None)
     """
     attn_scores = queries @ keys.transpose(-1, -2)
     if mask is not None:
-        attn_scores = attn_scores.masked_fill(mask, float('-inf'))
+        attn_scores = attn_scores.masked_fill(mask, float('-inf')) # mask가 없으면 이 줄을 건너뛰고 위에서 만든 attn_scores를 그대로 씀 (else 불필요)
     D = queries.shape[-1]
     # sqrt = 0.5 (따로 import 안되어있음)
     attn_weights = torch.softmax(attn_scores / D ** 0.5, dim = -1) # 왜 dim이 -1인지 
