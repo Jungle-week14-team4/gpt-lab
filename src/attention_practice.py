@@ -41,7 +41,6 @@ def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None)
     - mask의 True/False를 반대로 사용           -> 미래 weight 테스트 실패
     """
     # raise NotImplementedError("scaled_dot_product_attention을 구현하세요.")
-
     attn_scores = queries @ keys.transpose(-2, -1)
 
     if mask is not None:
@@ -50,6 +49,7 @@ def scaled_dot_product_attention(queries, keys, values, mask=None, dropout=None)
         masked = attn_scores
 
     attn_weights = torch.softmax(masked / keys.shape[-1]**0.5, dim=-1)
-    context_vec = attn_weights @ values
+
+    context_vec = attn_weights @ values if dropout is None else dropout(attn_weights) @ values
 
     return context_vec, attn_weights
