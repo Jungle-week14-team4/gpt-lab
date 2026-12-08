@@ -40,7 +40,7 @@ class LayerNorm(nn.Module):
         # raise NotImplementedError("LayerNorm.forward를 구현하세요.")
 
         mean = x.mean(dim=-1, keepdim=True)
-        var = x.var(dim=-1, keepdim=True, unbiased=False)
+        var = x.var(dim=-1, keepdim=True, unbiased=False) 
 
         norm_x = (x - mean) / torch.sqrt(var + self.eps)
         return self.scale * norm_x + self.shift
@@ -135,11 +135,11 @@ class GPTModel(nn.Module):
         """
         # raise NotImplementedError("GPTModel.forward를 구현하세요.")
 
-        x = self.tok_emb(in_idx) + self.pos_emb(torch.arange(in_idx.shape[-1], device=in_idx.device))
-        x = self.drop_emb(x)
-        x = self.trf_blocks(x)
-        x = self.final_norm(x)
-        logits = self.out_head(x)
+        input_emb = self.tok_emb(in_idx) + self.pos_emb(torch.arange(in_idx.shape[-1], device=in_idx.device))
+        input_emb = self.drop_emb(input_emb)
+        context_vec = self.trf_blocks(input_emb)
+        final_norm = self.final_norm(context_vec)
+        logits = self.out_head(final_norm)
 
         return logits
 
@@ -168,7 +168,7 @@ def generate_text_simple(model, idx, max_new_tokens, context_size):
 
         next_token_logits = logits[:, -1, :]
         next_token_probs = torch.softmax(next_token_logits, dim=-1)
-        vocab_idx_next = torch.argmax(next_token_probs, dim=-1, keepdim=True)
-        idx = torch.cat((idx, vocab_idx_next), dim=1)
+        idx_next = torch.argmax(next_token_probs, dim=-1, keepdim=True)
+        idx = torch.cat((idx, idx_next), dim=1)
 
     return idx
