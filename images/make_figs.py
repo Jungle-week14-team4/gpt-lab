@@ -57,7 +57,11 @@ def canvas(T, w, h, xlim, ylim):
 def title(ax, T, x, y, main, sub=None):
     ax.text(x, y, main, color=T["ink"], fontsize=15, fontweight="bold", va="top", ha="left")
     if sub:
-        ax.text(x, y - 0.62, sub, color=T["ink2"], fontsize=10.5, va="top", ha="left")
+        # 제목 위에서 부제 위까지는 좌표 단위와 상관없이 0.31인치다. (1인치 = 2단위인 그림에서는 예전과 같은 0.62)
+        # 예전에는 0.62단위로 고정이라, 1인치가 2.56단위인 위치 그림(where-dayN)에서 두 줄이 붙어 보였다.
+        y0, y1 = ax.get_ylim()
+        per_inch = abs(y1 - y0) / (ax.figure.get_figheight() * ax.get_position().height)
+        ax.text(x, y - 0.31 * per_inch, sub, color=T["ink2"], fontsize=10.5, va="top", ha="left")
 
 
 def box(ax, x, y, w, h, fc, ec, text=None, tc=None, fs=12, lw=1.2, bold=False):
@@ -577,9 +581,9 @@ def make_where(day):
     main, st = WHERE[day]
 
     def fig_where(T, path):
-        W, H = 23.0, 8.7
+        W, H = 23.0, 9.1
         fig, ax = canvas(T, 9, 9 * H / W, (0, W), (0, H))
-        title(ax, T, 0.5, 8.3, main, "GPT 모델 구조에서의 위치.  아래 줄은 트랜스포머 블록 하나의 안쪽")
+        title(ax, T, 0.5, 8.7, main, "GPT 모델 구조에서의 위치.  아래 줄은 트랜스포머 블록 하나의 안쪽")
 
         def node(key, x, y, w, h, name, code=None, fs=10.5):
             s = st.get(key)

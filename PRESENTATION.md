@@ -1,6 +1,7 @@
 # mini GPT LLM 구현 — 발표 자료
 
-> Week14-15 「AI 이해하기」 두 번째 과제 · 류선우<br/>
+> Week14-15 「AI 이해하기」 두 번째 과제 · 류선우
+>
 > 코드 기준: branch `RyuSunwoo/mini_GPT_LLM`, 커밋 [`750fe93`][repo-sha] · 실행 결과 기준: [`gpt-lab.ipynb`][nb]의 셀 출력 (Day 8 셀은 커밋 뒤 로컬에서 실행했고 아직 commit 전)
 
 **한눈에 보기**
@@ -88,8 +89,10 @@ flowchart LR
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="images/day-bar-dark.png"><img src="images/day-bar-light.png" alt="" height="24" align="absmiddle"></picture> Day 2 · byte-level BPE
 
-> **핵심 질문**: 문자열을 왜 그대로 모델에 넣을 수 없으며, BPE는 무엇을 학습하는가?<br/>
-> **구현한 부분**: `get_pair_counts`, `merge_pair`, `train`의 병합 루프<br/>
+> **핵심 질문**: 문자열을 왜 그대로 모델에 넣을 수 없으며, BPE는 무엇을 학습하는가?
+>
+> **구현한 부분**: `get_pair_counts`, `merge_pair`, `train`의 병합 루프
+>
 > **이유**: 모델은 숫자만 받는다. 텍스트를 유한한 token ID로 바꿔야 임베딩 표에서 행을 꺼낼 수 있다.
 
 <picture>
@@ -100,8 +103,11 @@ flowchart LR
 **개념 정리**
 
 - 임베딩 표와 출력 층의 크기가 vocabulary 크기로 고정된다. 그래서 텍스트를 **유한한 token ID**로 바꿔야 한다.
+
 - byte-level BPE는 byte에서 시작해 **자주 붙어 나오는 쌍만 합친다**. 모든 텍스트가 byte로 표현되므로 모르는 단어가 없다.
+
 - BPE의 "학습"은 신경망 학습이 아니다. loss와 역전파 없이 **빈도를 세어 고르는 탐욕 알고리즘**이고, 결과물은 순서가 있는 `merges`와 사전이다.
+
 - 한글 한 글자는 UTF-8에서 3 byte다. token 하나가 글자의 일부일 수 있어서 decode는 bytes를 모두 이어 붙인 뒤 **한 번만** 한다.
 
 <picture>
@@ -127,8 +133,11 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
 <sub>`train`의 병합 루프에서 핵심 줄만 옮겼다.</sub>
 
 - **동률이면 ID가 작은 쌍**을 고른다. `>`만 쓰면 손계산 2번째 병합이 달라진다.
+
 - **새 ID는 현재 사전 크기**, **새 token은 두 bytes를 이은 값**이다(ID의 합이 아니다).
+
 - 셀 때는 겹쳐도 세고(`[5, 5, 5]` → 2회), 합칠 때는 겹치지 않게 바꾼다(`[99, 5]`).
+
 - `merge_pair`는 원본을 바꾸지 않고 **새 리스트**를 돌려준다. 끝 확인을 쌍 비교보다 앞에 둬서 `[7]` 입력의 `IndexError`를 막는다.
 
 **테스트 결과**
@@ -161,8 +170,10 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="images/day-bar-dark.png"><img src="images/day-bar-light.png" alt="" height="24" align="absmiddle"></picture> Day 3 · Dataset·Embedding
 
-> **핵심 질문**: input과 target은 왜 한 칸 차이며, 같은 token의 위치는 어떻게 표현하는가?<br/>
-> **구현한 부분**: `GPTDatasetV1`의 슬라이딩 윈도<br/>
+> **핵심 질문**: input과 target은 왜 한 칸 차이며, 같은 token의 위치는 어떻게 표현하는가?
+>
+> **구현한 부분**: `GPTDatasetV1`의 슬라이딩 윈도
+>
 > **이유**: 다음 token 맞히기를 학습하려면 (입력, 정답) 쌍이 있어야 하고, attention은 순서를 모르므로 위치 정보를 더해 줘야 한다.
 
 <picture>
@@ -173,8 +184,11 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
 **개념 정리**
 
 - 정답은 텍스트 안에 이미 있다. 같은 수열을 **한 칸 밀면** (입력, 정답) 쌍이 된다. 사람이 붙인 정답이 필요 없다(셀프 레이블링).
+
 - 길이 T짜리 한 쌍이 **문제 T개**다. target의 각 칸은 같은 위치 input의 바로 다음 token이다.
+
 - attention은 순서를 모른다. **token 임베딩(무엇인가) + 위치 임베딩(몇 번째인가) = 입력 임베딩**으로 순서를 알려 준다.
+
 - 임베딩은 계산이 아니라 가중치 표에서 **행을 꺼내는 일**이다. 절대 위치 임베딩이라 표의 행 수(`context_length`)보다 긴 입력은 넣을 수 없다.
 
 <picture>
@@ -191,7 +205,9 @@ for i in range(0, len(token_ids) - max_length, stride):
 ```
 
 - 시작 위치의 끝이 `len(token_ids) - max_length`인 이유: target에 한 칸이 더 필요하다.
+
 - `stride`는 이웃한 쌍이 겹치는 정도를 정한다.
+
 - Dataset은 쌍 하나를 꺼내 주고, DataLoader가 그 쌍을 batch로 묶고 섞는다.
 
 **테스트 결과**
@@ -224,8 +240,10 @@ for i in range(0, len(token_ids) - max_length, stride):
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="images/day-bar-dark.png"><img src="images/day-bar-light.png" alt="" height="24" align="absmiddle"></picture> Day 4 · single-head attention
 
-> **핵심 질문**: 한 token이 다른 token을 얼마나 참고할지를 어떤 계산으로 정하는가?<br/>
-> **구현한 부분**: `scaled_dot_product_attention`<br/>
+> **핵심 질문**: 한 token이 다른 token을 얼마나 참고할지를 어떤 계산으로 정하는가?
+>
+> **구현한 부분**: `scaled_dot_product_attention`
+>
 > **이유**: 임베딩에는 그 token 자신의 정보만 있다. 다른 token의 정보를 섞어야 문맥이 생긴다.
 
 <picture>
@@ -236,7 +254,9 @@ for i in range(0, len(token_ids) - max_length, stride):
 **개념 정리**
 
 - 입력 임베딩에는 그 token 자신의 정보만 있다. attention은 **다른 token의 값을 관련도만큼 섞어** 문맥 벡터를 만든다.
+
 - 관련도는 query와 key의 **점곱**이다. softmax로 합이 1인 weight로 바꾸고, 그 weight로 value를 가중 평균한다.
+
 - score 행렬의 **행은 query, 열은 key**다. 그래서 softmax는 행 방향(`dim=-1`)으로 한다.
 
 <details>
@@ -283,8 +303,11 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 <sub>핵심 줄만 옮겼다. `masked_fill` 줄은 mask가 주어졌을 때만 실행된다.</sub>
 
 - mask는 **softmax 전에** 채운다. 뒤에 지우면 행의 합이 1이 아니게 된다.
+
 - 축은 **뒤에서부터** 지정한다(`-2, -1`, `dim=-1`). Day 5에서 4차원 입력에도 그대로 쓰기 위해서다.
+
 - dropout은 값과 곱할 weight에만 적용하고, 반환하는 weight는 dropout 전 값이다.
+
 - 대각선은 가리지 않는다. 가리면 첫 행이 `nan`이 된다.
 
 **테스트 결과**
@@ -317,8 +340,10 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="images/day-bar-dark.png"><img src="images/day-bar-light.png" alt="" height="24" align="absmiddle"></picture> Day 5 · causal multi-head attention
 
-> **핵심 질문**: 여러 attention head가 서로 다른 관계를 학습하도록 계산을 어떻게 나누며, causal mask는 미래 정보 사용을 어떻게 막는가?<br/>
-> **구현한 부분**: `MultiHeadAttention.forward`<br/>
+> **핵심 질문**: 여러 attention head가 서로 다른 관계를 학습하도록 계산을 어떻게 나누며, causal mask는 미래 정보 사용을 어떻게 막는가?
+>
+> **구현한 부분**: `MultiHeadAttention.forward`
+>
 > **이유**: head 하나로는 관계를 한 가지만 본다. 여러 head로 나누고, 정답이 새지 않게 미래를 가려야 한다.
 
 <picture>
@@ -329,8 +354,11 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 **개념 정리**
 
 - head가 하나면 query마다 weight 분포가 하나뿐이다. **차원을 H개로 나누면** 전체 크기는 그대로인데 분포가 H개 생겨, head마다 다른 관계를 볼 수 있다.
+
 - 나누는 순서: `view (B, T, H, D)` → `transpose (B, H, T, D)`. 합치는 순서: `transpose` → `contiguous` → `view` → `out_proj`.
+
 - `transpose`는 메모리를 옮기지 않고 **읽는 순서만** 바꾼다. 그래서 `view` 전에 `contiguous()`가 필요하다.
+
 - causal mask는 각 위치가 **자기와 앞쪽만** 보게 한다. "다음 token 맞히기"의 정답이 새지 않게 하는 장치다.
 
 <picture>
@@ -341,11 +369,11 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 `view`는 메모리 순서대로 끊어 담기만 한다. 곧바로 `(B, H, T, D)`로 `view`하면 **오류 없이 token이 섞인다**. shape는 맞아서 테스트 없이는 알아차리기 어렵다.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/attention-arcs-dark.png">
-  <img src="images/attention-arcs-light.png" alt="causal mask를 켠 head 0에서 위치 3이 준 weight. 위치 0에 0.228, 위치 1에 0.232, 위치 2에 0.277, 자기 자신에 0.263, 미래인 위치 4에 0" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="images/causal-mask-weights-dark.png">
+  <img src="images/causal-mask-weights-light.png" alt="MultiHeadAttention head 0의 attention weight 5 × 5. causal_mask=True에서는 대각선 위쪽이 모두 0이고 query 위치 1의 행은 0.43, 0.57, 0, 0, 0이다. causal_mask=False에서는 같은 행이 0.17, 0.23, 0.22, 0.21, 0.16으로 미래 위치도 weight를 받는다" width="100%">
 </picture>
 
-mask를 켠 head 0에서 위치 3은 위치 0\~3에만 weight를 주고(0.228, 0.232, 0.277, 0.263), 미래인 위치 4에는 0을 준다.
+mask를 켜면 대각선 위쪽(미래 칸)의 weight가 모두 0이 된다. head 0에서 위치 3은 위치 0\~3에만 weight를 주고(0.228, 0.232, 0.277, 0.263), 미래인 위치 4에는 0을 준다. mask를 끄면 위치 4도 0.206을 받는다.
 
 **구현한 코드** <kbd>📄 [src/attention.py L68-94][c-mha]</kbd>
 
@@ -363,8 +391,11 @@ context_vec = self.out_proj(context_vec)
 <sub>핵심 줄만 옮겼다. keys, values도 queries와 같은 방법으로 나눈다.</sub>
 
 - 입력 `x`가 아니라 **Q·K·V를 만든 뒤에** 나눈다. Linear 층이 token 벡터 전체를 보고 query를 만들 수 있다.
+
 - score·mask·softmax는 다시 쓰지 않고 **Day 4 함수를 그대로 부른다**. 마지막 두 축에서만 계산되므로 head마다 for문을 돈 것과 같다.
+
 - mask는 `register_buffer`로 한 번 만들어 두고 `[:T, :T]`로 잘라 쓴다. `causal_mask`가 꺼져 있으면 `None`을 넘긴다.
+
 - 마지막의 `out_proj`가 head별 결과를 섞는다.
 
 **테스트 결과**
@@ -397,8 +428,10 @@ context_vec = self.out_proj(context_vec)
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="images/day-bar-dark.png"><img src="images/day-bar-light.png" alt="" height="24" align="absmiddle"></picture> Day 6 · LayerNorm, FeedForward, TransformerBlock
 
-> **핵심 질문**: attention 외에 왜 정규화, 비선형 변환, shortcut 연결이 필요한가?<br/>
-> **구현한 부분**: `LayerNorm.forward`, `FeedForward`, `TransformerBlock.forward`<br/>
+> **핵심 질문**: attention 외에 왜 정규화, 비선형 변환, shortcut 연결이 필요한가?
+>
+> **구현한 부분**: `LayerNorm.forward`, `FeedForward`, `TransformerBlock.forward`
+>
 > **이유**: attention만 쌓으면 값의 크기가 흔들리고 gradient가 사라진다. 블록을 여러 번 쌓아도 학습되게 만든다.
 
 <picture>
@@ -448,8 +481,11 @@ x = x + shortcut
 <sub>핵심 줄만 옮겼다. 숏컷 3줄은 `norm2`와 `ff`로 한 번 더 반복된다.</sub>
 
 - 정규화는 **마지막 축**으로 한다. T 축으로 하면 미래 token의 값이 섞여 causal mask의 의미가 깨진다.
+
 - `keepdim=True`로 축을 남겨서 `x`와 바로 빼고 나눌 수 있게 한다.
+
 - `shortcut`은 **두 번 저장한다**. 두 번째는 "입력 + attention 결과"다.
+
 - 역전파는 따로 구현하지 않았다. forward만 쓴다.
 
 **내가 자주 헷갈린 것**: 정규화하는 것도, 숏컷이 더하는 것도 층을 지나가는 **값**이다. 층 안의 **가중치**가 아니다. gradient는 가중치를 얼마나 고칠지 알려 주는 값이다.
@@ -484,8 +520,10 @@ x = x + shortcut
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="images/day-bar-dark.png"><img src="images/day-bar-light.png" alt="" height="24" align="absmiddle"></picture> Day 7 · GPTModel, loss, 생성
 
-> **핵심 질문**: token ID는 어떻게 vocabulary logits가 되며 next-token loss는 어떻게 계산하는가?<br/>
-> **구현한 부분**: `GPTModel.forward`, `generate_text_simple`, `calc_loss_batch`<br/>
+> **핵심 질문**: token ID는 어떻게 vocabulary logits가 되며 next-token loss는 어떻게 계산하는가?
+>
+> **구현한 부분**: `GPTModel.forward`, `generate_text_simple`, `calc_loss_batch`
+>
 > **이유**: 부품을 이어야 token ID가 logits가 된다. logits가 있어야 loss로 학습하고 다음 token을 생성할 수 있다.
 
 <picture>
@@ -508,8 +546,11 @@ flowchart LR
 ```
 
 - 모델 안에서는 끝까지 `(B, T, 64)`가 유지되고, 마지막 `out_head`에서만 **64개 숫자가 후보 300개의 점수**로 바뀐다. 64는 임베딩 차원, 300은 vocabulary 크기다. 확장이 아니라 **변환**이다.
+
 - `final_norm`이 필요한 이유: pre-LN이라 숏컷 길의 값은 한 번도 정규화되지 않는다.
+
 - 위치 `t`의 logits는 **"위치 `t`까지 읽고 예측한 다음 token"** 의 점수다. 칸 번호가 후보 token ID다. 확률이 아니다.
+
 - 같은 logits를 **학습은 모든 위치**, **생성은 마지막 위치만** 쓴다.
 
 <picture>
@@ -529,7 +570,9 @@ flowchart LR
 아무것도 모르는 모델은 정답 확률이 `1/300`쯤이라 loss가 `ln(300)` = 5.704 근처에서 시작한다. "가장 높은 칸"이 아니라 **정답 칸**의 확률을 보고, 학습은 그 확률을 1 쪽으로 끌어올리는 일이다.
 
 - **생성 루프**: 최근 `context_size`개를 넣고 → 마지막 위치 logits → argmax → 뒤에 붙인다. token 하나에 forward 한 번이고, 길이가 넘치면 맨 앞부터 잘린다(선입선출).
+
 - greedy는 softmax 없이도 같은 token을 고르고, 같은 입력에는 항상 같은 결과를 낸다.
+
 - **학습 루프 순서**: `zero_grad` → loss → `backward` → clip → `step`.
 
 **구현한 코드** <kbd>📄 [`GPTModel.forward`][c-gpt]</kbd> <kbd>[`calc_loss_batch`][c-loss]</kbd> <kbd>[`generate_text_simple`][c-gen]</kbd>
@@ -558,10 +601,15 @@ idx = torch.cat((idx, idx_next), dim=1)
 <sub>핵심 줄만 옮겼다. `next_token_probs`는 `next_token_logits`에 softmax를 씌운 값이다.</sub>
 
 - 단계마다 뜻이 드러나게 변수 이름을 나눴다: 입력 임베딩 → 문맥 벡터 → logits.
+
 - position index는 입력과 **같은 device**에 만든다(`device=in_idx.device`).
+
 - `cross_entropy`는 "문제 수 × 보기 수"를 받는다. 그래서 `(B·T, V)`, `(B·T,)`로 **펼친다**. 펼치지 않으면 `RuntimeError: Expected target size [2, 300], got [2, 8]`가 난다(E9).
+
 - softmax는 `cross_entropy` 안에서 계산되므로 loss 쪽에는 넣지 않는다.
+
 - 생성할 때 입력을 `context_size`로 자른다. `pos_emb` 표가 32줄뿐이라 길이 33을 넣으면 `IndexError`가 난다(E8).
+
 - `keepdim=True`로 `(B, 1)`을 유지해 `torch.cat`으로 바로 붙인다.
 
 **테스트 결과**
@@ -594,8 +642,10 @@ idx = torch.cat((idx, idx_next), dim=1)
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="images/day-bar-dark.png"><img src="images/day-bar-light.png" alt="" height="24" align="absmiddle"></picture> Day 8 · 감성 분류 head
 
-> **핵심 질문**: 다음 token을 예측하는 backbone을 문장 분류에 어떻게 재사용하는가?<br/>
-> **구현한 부분**: `prepare_for_classification`, `last_token_logits`<br/>
+> **핵심 질문**: 다음 token을 예측하는 backbone을 문장 분류에 어떻게 재사용하는가?
+>
+> **구현한 부분**: `prepare_for_classification`, `last_token_logits`
+>
 > **이유**: 사전 학습한 backbone은 그대로 쓰고 맨 끝만 바꾸면, 적은 가중치만 학습해 문장 분류에 재사용할 수 있다.
 
 <picture>
@@ -623,6 +673,7 @@ idx = torch.cat((idx, idx_next), dim=1)
 **동결** = `requires_grad=False`. 그 가중치에는 gradient를 구하지 않고 optimizer가 고치지 않는다. Smoke는 41.3%, 같은 방식으로 Light는 37.3%, Basic은 18.7%만 학습한다(보조 실험 E10).
 
 - **왜 마지막 위치인가**: causal mask 때문에 문장 전체를 본 위치는 마지막 token뿐이다.
+
 - **왜 non-pad인가**: 교재의 `[:, -1, :]`는 pad 자리를 읽는다. 같은 문장인데 pad 개수만 달라도 결과가 바뀐다(보조 실험 E10, "이 영화는").
 
   | | pad 4개를 붙였을 때 | pad 12개를 붙였을 때 |
@@ -659,8 +710,11 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 ```
 
 - **순서가 중요하다**: 먼저 전부 동결하고, 그다음 `out_head`를 새로 만든다. 새 Linear는 기본으로 학습 가능하다.
+
 - `emb_dim`은 config 없이 **기존 `out_head.in_features`** 에서 얻는다.
+
 - non-pad 개수에서 1을 빼면 마지막 위치다. 전부 pad면 −1이 되므로 `clamp(min=0)`으로 0에 맞춘다.
+
 - 행 번호 `arange(B)`와 `last`를 짝지어 넣으면 **행마다 다른 위치**를 고른다. 결과는 `(B, 2)`.
 
 **테스트 결과**
@@ -717,10 +771,7 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 
 **③ causal mask: 미래 칸의 weight가 0이고, 미래를 바꿔도 과거 출력이 같다**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/causal-mask-weights-dark.png">
-  <img src="images/causal-mask-weights-light.png" alt="MultiHeadAttention head 0의 attention weight 5 × 5. causal_mask=True에서는 대각선 위쪽이 모두 0이고 query 위치 1의 행은 0.43, 0.57, 0, 0, 0이다. causal_mask=False에서는 같은 행이 0.17, 0.23, 0.22, 0.21, 0.16으로 미래 위치도 weight를 받는다" width="100%">
-</picture>
+<sub>weight 그림은 [Day 5](#day5)의 개념 정리에 있다.</sub>
 
 | 확인한 것 | 결과 |
 | --- | --- |
@@ -777,8 +828,11 @@ batch 하나를 반복해 외우게 했다(셀 39). 50 step마다 5.7183, 0.0134
 | Basic | 3000 | 128 | 2,954,112 | <!-- TODO --> | 아직 실행하지 않음 | | |
 
 - **실행 환경**: 로컬 CPU (Windows, python 3.12.16, torch 2.15.0+cpu)
+
 - **Smoke 조건**: 5천 자, 270 sample, batch 4, lr 1e-3, weight decay 0.1, grad clip 1.0
+
 - **Light 조건**: 10만 자, 1,282 sample, batch 8, lr 3e-4, weight decay 0.1, grad clip 1.0, 제공된 Light vocabulary 사용, 학습 23초
+
 - Basic의 parameter 수는 실행 결과가 아니라 설정으로 모델을 만들어 센 값이다(E10).
 
 <sub>Light와 감성 분류는 커밋 `750fe93` 뒤 로컬에서 실행한 노트북의 출력이다(셀 47, 49, 56. 아직 commit 전).</sub>
@@ -815,6 +869,7 @@ batch 하나를 반복해 외우게 했다(셀 39). 50 step마다 5.7183, 0.0134
 | validation loss | 7.064 | 6.307 | 6.284 | 6.239 | 6.155 | 5.996 | 5.825 | 5.633 |
 
 - `ln(1000)` = 6.908 근처에서 출발해 두 loss가 함께 내려갔다.
+
 - greedy 생성(셀 56, prompt `이 영화는`, 새 token 40개):
 
   ```text
@@ -846,6 +901,7 @@ batch 하나를 반복해 외우게 했다(셀 39). 50 step마다 5.7183, 0.0134
 | 부정 | 긍정 | 블랙 코미디가 싫어요. |
 
 - validation 정확도 49.69%는 둘 중 하나를 찍는 수준이고, loss도 `ln(2)` = 0.693 근처다. **분류를 배웠다고 볼 수 없다.**
+
 - 이 실행은 성능이 아니라 train·eval loop가 끝까지 도는지 확인한 것이다.
 
 **감성 분류 (Light backbone)**: 아직 실행하지 않았다(셀 50).
@@ -867,7 +923,7 @@ batch 하나를 반복해 외우게 했다(셀 39). 50 step마다 5.7183, 0.0134
 | AI (Claude) | Day 2: 내가 쓴 `merge_pair`, `train`이 실패한 이유. 정답 코드가 아니라 원인과 힌트만 요청 | 직접 구현하고 pytest 실행 | `test_bpe.py` 17 passed, 손계산과 일치 |
 | AI (Claude) | Day 4: 구현 코드 리뷰(dropout 위치). Day 5: mask를 넘기는 방법 | 직접 구현 | 10 passed, 12 passed |
 | AI (Claude) | Day 8: `last_token_logits`. 빈칸 4개짜리 실습 스크립트와 단계별 힌트를 받아 한 줄씩 작성. `prepare_for_classification`은 교재 6.5 코드를 바탕으로 쓰고 `in_features`의 뜻과 `emb_dim`을 얻는 힌트를 받음 | 교재 6.5 읽기, `prepare_for_classification` 먼저 작성 | `test_finetune.py` 11 passed <!-- TODO: 실습 스크립트를 직접 실행해 확인한 내용 --> |
-| AI (Claude) | 이 발표 자료와 REPORT.md의 초안 문장, Mermaid 그림, PNG 그림 29종(Day별 테스트 케이스 그림 6종 포함)과 Day 제목 앞의 색 막대, 보조 실험(`images/experiments.py`, `images/experiment_nomask.py`)을 AI가 작성. 작성 지침에 맞춘 보강과 노트북 출력 대조도 AI(Claude Code)가 함 | 대화에서 내가 답한 내용과 저장소 코드·노트북 출력을 재료로 줌 | <!-- TODO: 읽고 고친 부분, 수치를 노트북과 대조한 방법 --> |
+| AI (Claude) | 이 발표 자료와 REPORT.md의 초안 문장, Mermaid 그림, PNG 그림 28종(Day별 테스트 케이스 그림 6종 포함)과 Day 제목 앞의 색 막대, 보조 실험(`images/experiments.py`, `images/experiment_nomask.py`)을 AI가 작성. 작성 지침에 맞춘 보강과 노트북 출력 대조도 AI(Claude Code)가 함 | 대화에서 내가 답한 내용과 저장소 코드·노트북 출력을 재료로 줌 | <!-- TODO: 읽고 고친 부분, 수치를 노트북과 대조한 방법 --> |
 
 [repo-sha]: https://github.com/Jungle-week14-team4/gpt-lab/tree/750fe93cd0be01dedbc852d0b64850bdd53fa8e8
 [nb]: https://github.com/Jungle-week14-team4/gpt-lab/blob/750fe93cd0be01dedbc852d0b64850bdd53fa8e8/gpt-lab.ipynb
