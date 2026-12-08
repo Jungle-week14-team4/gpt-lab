@@ -158,4 +158,11 @@ def generate_text_simple(model, idx, max_new_tokens, context_size):
     생성 중에는 gradient가 필요 없으므로 torch.no_grad()로 감쌉니다.
     temperature/top-k를 붙인 확장판은 train.py의 generate()로 제공됩니다.
     """
-    raise NotImplementedError("generate_text_simple을 구현하세요.")
+    
+    for _ in range(max_new_tokens):
+        with torch.no_grad():
+            idx_model = idx[:, -context_size:] # 1
+            logits = model(idx_model)[:, -1, :] # 2
+            x = torch.argmax(logits, dim=-1, keepdim=True) # 3
+            idx = torch.cat((idx, x), dim=1)
+    return idx
