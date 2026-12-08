@@ -1,0 +1,26 @@
+E1 '한글' bytes [237, 149, 156, 234, 184, 128] ids [296, 238, 188, 132] pieces [b'\xed\x95\x9c', b'\xea', b'\xb8', b'\x80']
+E1 '이 영화는' bytes [236, 157, 180, 32, 236, 152, 129, 237, 153, 148, 235, 138, 148] ids [268, 260, 295, 272] pieces [b'\xec\x9d\xb4', b' \xec', b'\x98\x81\xed\x99\x94', b'\xeb\x8a\x94']
+E2 zero [0.665, 0.245, 0.09]
+E2 -inf [0.731, 0.269, 0.0]
+E2 softmax 후 0으로 지움 [0.245, 0.09] 합 0.335
+E3 wrong [[[0, 1], [2, 3], [10, 11]], [[12, 13], [20, 21], [22, 23]]]
+E3 right [[[0, 1], [10, 11], [20, 21]], [[2, 3], [12, 13], [22, 23]]] contiguous False
+E3 view 오류: view size is not compatible with input tensor's size and str
+E3 복원 True
+E4 D=   3 raw    std=  1.73 max_w=0.53 grad=0.0330
+E4 D=   3 scaled std=  1.00 max_w=0.39 grad=0.0400
+E4 D=  64 raw    std=  8.02 max_w=0.89 grad=0.0087
+E4 D=  64 scaled std=  1.00 max_w=0.42 grad=0.0391
+E4 D= 768 raw    std= 27.67 max_w=0.97 grad=0.0025
+E4 D= 768 scaled std=  1.00 max_w=0.42 grad=0.0397
+E5 no-shortcut [0.0002, 0.0001, 0.0007, 0.0014, 0.005]
+E5 shortcut [0.2217, 0.2069, 0.329, 0.2666, 1.3259]
+E6 x    [-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0]
+E6 gelu [-0.004, -0.045, -0.159, -0.154, 0.0, 0.346, 0.841, 1.955, 2.996]
+E6 relu [0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 2.0, 3.0]
+E7 get_pair_counts([5, 5, 5]) {(5, 5): 2} | [7] {}
+E7 merge_pair([7], (1, 2), 99) [7] | [] []
+E7 merge_pair([5, 5, 5], (5, 5), 99) [99, 5] | 원본 [5, 5, 5]
+E8 prompt (1, 4) logits (1, 4, 300) 마지막 위치 (1, 300)
+E8 길이 33 입력: IndexError index out of range in self
+E8 자른 뒤 (1, 32, 300)
