@@ -2,7 +2,7 @@
 
 > Week14-15 「AI 이해하기」 두 번째 과제 · 류선우
 >
-> 코드 기준: branch `RyuSunwoo/mini_GPT_LLM`, 커밋 [`750fe93`][repo-sha] · 실행 결과 기준: [`gpt-lab.ipynb`][nb]의 셀 출력 (Day 8 셀은 커밋 뒤 로컬에서 실행했고 아직 commit 전)
+> 코드 기준: branch `RyuSunwoo/mini_GPT_LLM`, 커밋 [`750fe93`][repo-sha] (Day 8 구현까지. 이후 커밋은 노트북·데이터·문서·그림만 바꿈) · 실행 결과 기준: 커밋 `fdde738`의 [`gpt-lab.ipynb`][nb] 셀 출력
 
 **한눈에 보기**
 
@@ -14,8 +14,9 @@
 | tiny-batch overfit | 5.718 → 0.0030 (200 step) |
 | Smoke 1 epoch | train 5.750 → 4.556, validation 5.802 → 4.434 |
 | Light 5 epoch | train 7.058 → 5.440, validation 7.064 → 5.633 |
+| Basic 2 epoch | train 8.156 → 6.759, validation 8.162 → 6.805 |
 | 감성 분류 (Smoke backbone) | 2 epoch, validation 정확도 49.69% (loop 동작 확인용) |
-| 아직 못 한 것 | Light backbone 감성 분류, Basic |
+| 감성 분류 (Light backbone) | 3 epoch, validation 정확도 56.25% |
 
 **목차**
 
@@ -741,7 +742,7 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 
 </details>
 
-<sub>셀 45·47은 커밋 `750fe93` 뒤 로컬에서 실행한 노트북의 출력이다(아직 commit 전). 분류 학습 결과는 [4. 규모별 실행](#s4)에 있다.</sub>
+<sub>셀 45·47은 커밋 `fdde738`에 저장된 노트북의 출력이다. 분류 학습 결과는 [4. 규모별 실행](#s4)에 있다.</sub>
 
 <sub>[↑ 진행 순서로](#s1)</sub>
 
@@ -825,7 +826,7 @@ batch 하나를 반복해 외우게 했다(셀 39). 50 step마다 5.7183, 0.0134
 |---|---:|---:|---:|---:|---|---|---|
 | Smoke | 300 | 32 | 140,160 | 67 | 1 epoch 끝까지 | 5.750 → 4.556 | 5.802 → 4.434 |
 | Light | 1000 | 64 | 660,224 | 800 (160 × 5) | 5 epoch 끝까지 | 7.058 → 5.440 | 7.064 → 5.633 |
-| Basic | 3000 | 128 | 2,954,112 | <!-- TODO --> | 아직 실행하지 않음 | | |
+| Basic | 3000 | 128 | 2,954,112 | 784 (392 × 2) | 2 epoch 끝까지 | 8.156 → 6.759 | 8.162 → 6.805 |
 
 - **실행 환경**: 로컬 CPU (Windows, python 3.12.16, torch 2.15.0+cpu)
 
@@ -833,9 +834,11 @@ batch 하나를 반복해 외우게 했다(셀 39). 50 step마다 5.7183, 0.0134
 
 - **Light 조건**: 10만 자, 1,282 sample, batch 8, lr 3e-4, weight decay 0.1, grad clip 1.0, 제공된 Light vocabulary 사용, 학습 23초
 
-- Basic의 parameter 수는 실행 결과가 아니라 설정으로 모델을 만들어 센 값이다(E10).
+- **Basic 조건**: 사전 학습 텍스트 전체(train 1,378,687자, validation 121,314자), 6,281 sample, batch 16, lr 3e-4, weight decay 0.1, grad clip 1.0, dropout 0.1. vocabulary는 직접 학습해 `data/nsmc_bpe_vocab_basic.json`에 저장했다. BPE 학습 1,361초(약 23분), encode 499초(약 8분), 모델 학습 약 5분(epoch별 checkpoint 저장 시각 기준).
 
-<sub>Light와 감성 분류는 커밋 `750fe93` 뒤 로컬에서 실행한 노트북의 출력이다(셀 47, 49, 56. 아직 commit 전).</sub>
+- 표의 마지막 loss는 마지막 평가 step 기준이다(Smoke 60, Light 700, Basic 600).
+
+<sub>Light, Basic, 감성 분류는 커밋 `fdde738`에 저장된 노트북의 출력이다(셀 47, 49, 50, 52, 56).</sub>
 
 **Smoke (1 epoch)**
 
@@ -873,13 +876,36 @@ batch 하나를 반복해 외우게 했다(셀 39). 50 step마다 5.7183, 0.0134
 - greedy 생성(셀 56, prompt `이 영화는`, 새 token 40개):
 
   ```text
-  이 영화는지
-  정말을 ㅌ의 ㅋㅋ
-  개도 아�이다. 이야기이 아름이가 있는 ㅇ�이 있는 ㅇ��
-  너무
+  이 영화는건가 있는 이영화는건는 이야기 영화. 계 그리고에 이야기
+  정말이는건
+  정말이 있는건가 있었다면 계이가
   ```
 
+- 셀 56의 `generate`는 모델을 eval 모드로 바꾸지 않는다. Light 모델은 학습이 끝난 train 모드(dropout 0.1)로 남아 있어서, greedy인데도 셀을 다시 실행할 때마다 결과가 달라진다(먼저 실행했을 때는 `이 영화는지 정말을 ㅌ의 ㅋㅋ …`). 학습 중 생성(`generate_and_print_sample`)은 eval 모드로 바꾼 뒤 만들어서 이 문제가 없다.
+
 - Smoke는 거의 `�`였지만 Light는 "정말", "이야기", "있는" 같은 글자와 단어 조각이 나온다. 문장은 아직 되지 않는다.
+
+**Basic (2 epoch)** (셀 52, 커밋 `fdde738`)
+
+| step | 0 | 200 | 400 | 600 |
+| --- | ---: | ---: | ---: | ---: |
+| train loss | 8.156 | 7.290 | 7.220 | 6.759 |
+| validation loss | 8.162 | 7.303 | 7.235 | 6.805 |
+
+- `ln(3000)` = 8.006 근처에서 출발해 두 loss가 함께 내려갔다. train과 validation의 차이가 0.05 안쪽이라 과대적합은 보이지 않는다.
+
+- vocabulary 크기가 달라 loss 값을 규모끼리 그대로 비교할 수는 없다. 그래서 출발 기준값 `ln(V)`에서 얼마나 내려왔는지로 보면, validation loss 기준으로 Smoke는 1.27(5.704 → 4.434), Light는 1.28(6.908 → 5.633), Basic은 1.20(8.006 → 6.805) 내려왔다.
+
+- step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 떨어져 아직 내려가는 중이다. 784 step(2 epoch)으로는 학습이 덜 끝났다.
+
+- 학습 중 생성(epoch 끝마다 `generate_text_simple`로 greedy, prompt `이 영화는`, 새 token 50개):
+
+  | 시점 | 결과 |
+  | --- | --- |
+  | 1 epoch 뒤 | `이 영화는가고가고이해이나이나이 이에가고이가고한가고이가지이 이에고도는가 …` |
+  | 2 epoch 뒤 | `이 영화는 잘한 느낌을 보고 그려운거운거운가...이 아니라, 이것은 이지. 정말 재미있다. 그려한건, 이것이면 이것은거운거운 영화..정말 잘한 느낌을` |
+
+- 1 epoch 뒤에는 "가고"를 되풀이하지만, 2 epoch 뒤에는 "잘한 느낌을 보고", "정말 재미있다." 같은 띄어쓰기와 문장부호가 맞는 구절이 나온다. `�`는 나오지 않았다. 문장 전체의 뜻은 아직 이어지지 않는다.
 
 **감성 분류 (Smoke backbone)** (셀 47)
 
@@ -904,9 +930,36 @@ batch 하나를 반복해 외우게 했다(셀 39). 50 step마다 5.7183, 0.0134
 
 - 이 실행은 성능이 아니라 train·eval loop가 끝까지 도는지 확인한 것이다.
 
-**감성 분류 (Light backbone)**: 아직 실행하지 않았다(셀 50).
+**감성 분류 (Light backbone)** (셀 50)
 
-<!-- TODO: 셀 50 실행 후 작성 (데이터 수, max_length, epoch, loss, 관찰 정확도, 예측 예시) -->
+| 항목 | 값 |
+| --- | --- |
+| backbone | Light 사전 학습 checkpoint (`data/light_ckpt.pth`) |
+| 데이터 | train 4,000개, validation 800개, `max_length` 64 |
+| 학습 조건 | 3 epoch(250 step × 3), batch 16, lr 5e-4, weight decay 0.1 |
+| 학습 parameter | 198,402 / 전체 532,482 |
+| loss (train / validation) | 0.797 / 0.848 → 0.480 / 0.712 (step 700) |
+
+| epoch | 1 | 2 | 3 |
+| --- | ---: | ---: | ---: |
+| train 정확도 | 60.00% | 62.50% | 67.50% |
+| validation 정확도 | 53.75% | 56.56% | 56.25% |
+
+| 정답 | 예측 | 리뷰 |
+| --- | --- | --- |
+| 부정 | 긍정 | 개재미없다. 감독의 연출력의 한계 |
+| 긍정 | 긍정 | 이제서야 보게된 대 명작 연출미가 정말 훌륭하다!!!!!!!! |
+| 부정 | 부정 | 소주미라클을 만들어라 |
+| 긍정 | 긍정 | 귀여운 캐릭터들도 많이 나와서 보러 가야 겠어요.. |
+| 부정 | 부정 | 블랙 코미디가 싫어요. |
+
+- 정확도는 epoch 끝마다 앞쪽 5 batch로 잰 값이다(train 80개, validation 320개). Smoke 표도 같은 방식이다.
+
+- validation 정확도가 Smoke backbone의 49.69%에서 56.25%로 올랐다. 사전 학습을 더 한 backbone이 분류에도 쓸모 있는 표현을 일부 담고 있다는 뜻이다. 다만 찍기(50%)보다 6%p 높은 수준이다.
+
+- train 정확도와 train loss는 계속 좋아졌지만 validation loss는 step 150 뒤로 0.69\~0.73 사이에서 더 내려가지 않았다. 학습하는 마지막 블록과 head가 train 데이터에 맞춰지기 시작한 것이다.
+
+- 예측 예시 5개 중 4개를 맞혔다. Smoke backbone은 2개였다. "개재미없다"처럼 짧은 부정 표현은 여전히 틀렸다.
 
 ---
 
@@ -926,7 +979,7 @@ batch 하나를 반복해 외우게 했다(셀 39). 50 step마다 5.7183, 0.0134
 | AI (Claude) | 이 발표 자료와 REPORT.md의 초안 문장, Mermaid 그림, PNG 그림 28종(Day별 테스트 케이스 그림 6종 포함)과 Day 제목 앞의 색 막대, 보조 실험(`images/experiments.py`, `images/experiment_nomask.py`)을 AI가 작성. 작성 지침에 맞춘 보강과 노트북 출력 대조도 AI(Claude Code)가 함 | 대화에서 내가 답한 내용과 저장소 코드·노트북 출력을 재료로 줌 | <!-- TODO: 읽고 고친 부분, 수치를 노트북과 대조한 방법 --> |
 
 [repo-sha]: https://github.com/Jungle-week14-team4/gpt-lab/tree/750fe93cd0be01dedbc852d0b64850bdd53fa8e8
-[nb]: https://github.com/Jungle-week14-team4/gpt-lab/blob/750fe93cd0be01dedbc852d0b64850bdd53fa8e8/gpt-lab.ipynb
+[nb]: https://github.com/Jungle-week14-team4/gpt-lab/blob/fdde7380c2fdae5871a4d516e8d110792cebdb2c/gpt-lab.ipynb
 [c-pair]: https://github.com/Jungle-week14-team4/gpt-lab/blob/750fe93cd0be01dedbc852d0b64850bdd53fa8e8/src/bpe.py#L33-L47
 [c-merge]: https://github.com/Jungle-week14-team4/gpt-lab/blob/750fe93cd0be01dedbc852d0b64850bdd53fa8e8/src/bpe.py#L65-L80
 [c-train]: https://github.com/Jungle-week14-team4/gpt-lab/blob/750fe93cd0be01dedbc852d0b64850bdd53fa8e8/src/bpe.py#L131-L155
