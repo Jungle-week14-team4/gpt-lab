@@ -1,4 +1,5 @@
-"""REPORT.md 보조 실험. 노트북에 없는 수치(그림 6종과 표)를 src/ 코드로 다시 계산한다.
+"""REPORT.md·PRESENTATION.md 보조 실험. 노트북에 없는 수치(그림과 표)를 src/ 코드로 다시 계산한다.
+E11~E16은 tests/의 테스트 하나씩과 같은 입력을 넣은 것이다(PRESENTATION.md의 테스트 케이스 그림).
 
 실행: python images/experiments.py        (저장소 맨 위에서. 결과는 images/experiments_output.txt)
 출력은 REPORT.md의 "보조 실험" 표와 images/make_figs.py의 숫자에 그대로 쓰였다.
@@ -106,3 +107,143 @@ try:
 except Exception as e:
     print("E8 길이 33 입력:", type(e).__name__, str(e)[:60])
 print("E8 자른 뒤", tuple(gpt(too_long[:, -SMOKE_CONFIG["context_length"]:]).shape))
+
+# ---- E9. Day 7: "이 영화는" 한 문장의 logits와 loss, 학습 전과 60 step 후 (PRESENTATION Day 7) ----
+import torch.nn.functional as F
+from train import calc_loss_batch
+ids = tok.encode("이 영화는")
+x9, y9 = torch.tensor([ids[:-1]]), torch.tensor([ids[1:]])
+torch.manual_seed(0)
+m9 = GPTModel(SMOKE_CONFIG)
+def e9(tag):
+    m9.eval()
+    with torch.no_grad():
+        lg = m9(x9)
+        p = torch.softmax(lg, dim=-1)
+        pc = [p[0, t, y9[0, t]].item() for t in range(3)]
+        ce = F.cross_entropy(lg.flatten(0, 1), y9.flatten()).item()
+    print("E9", tag, "위치 0 logits[5, 260, 272, 295]", [round(lg[0, 0, k].item(), 2) for k in (5, 260, 272, 295)],
+          "argmax", lg[0].argmax(-1).tolist())
+    print("E9", tag, "정답 확률", [round(v, 4) for v in pc], "-ln", [round(-math.log(v), 3) for v in pc],
+          "평균", round(sum(-math.log(v) for v in pc) / 3, 4), "F.cross_entropy", round(ce, 4))
+    m9.train()
+e9("학습 전")
+opt9 = torch.optim.AdamW(m9.parameters(), lr=3e-3)
+for _ in range(60):
+    opt9.zero_grad(); calc_loss_batch(x9, y9, m9, torch.device("cpu")).backward(); opt9.step()
+e9("60 step 후")
+lg16, tg16 = torch.randn(2, 8, 300, generator=torch.Generator().manual_seed(0)), torch.randint(0, 300, (2, 8), generator=torch.Generator().manual_seed(1))
+try:
+    F.cross_entropy(lg16, tg16)
+except Exception as e:
+    print("E9 (2, 8, 300)을 펼치지 않고 넣으면:", type(e).__name__, str(e)[:60])
+print("E9 펼친 shape", tuple(lg16.flatten(0, 1).shape), tuple(tg16.flatten().shape))
+
+# ---- E10. Day 8: 동결 범위와 마지막 non-pad 위치 (PRESENTATION Day 8, 그림 freeze-params, last-nonpad) ----
+from configs import LIGHT_CONFIG, BASIC_CONFIG
+from finetune import prepare_for_classification, last_token_logits
+n_of = lambda mod: sum(p.numel() for p in mod.parameters())
+for name, cfg in (("Smoke", SMOKE_CONFIG), ("Light", LIGHT_CONFIG), ("Basic", BASIC_CONFIG)):
+    torch.manual_seed(0)
+    m = prepare_for_classification(GPTModel(cfg))
+    tot = n_of(m); tr = sum(p.numel() for p in m.parameters() if p.requires_grad)
+    print(f"E10 {name}: 사전 학습 모델 {n_of(GPTModel(cfg)):,} | 분류 모델 전체 {tot:,} | 학습 가능 {tr:,} ({tr / tot:.1%})")
+    if name == "Smoke":
+        parts = [("tok_emb", m.tok_emb), ("pos_emb", m.pos_emb), ("앞쪽 블록", m.trf_blocks[:-1]),
+                 ("마지막 블록", m.trf_blocks[-1]), ("final_norm", m.final_norm), ("out_head", m.out_head)]
+        for pn, mod in parts:
+            print(f"E10   {pn}: {n_of(mod):,} | 학습 가능: {all(p.requires_grad for p in mod.parameters())}")
+        print("E10   logits shape", tuple(m(torch.zeros(4, 8, dtype=torch.long)).shape))
+torch.manual_seed(0)
+m10 = prepare_for_classification(GPTModel(SMOKE_CONFIG)).eval()
+lab = torch.tensor([[268, 260, 295, 272, 0, 0, 0, 0], [15, 42, 0, 0, 0, 0, 0, 0], [0] * 8])
+print("E10 non-pad 개수", (lab != 0).sum(dim=-1).tolist(), "→ 마지막 위치", ((lab != 0).sum(dim=-1) - 1).clamp(min=0).tolist())
+pad4, pad12 = torch.tensor([ids + [0] * 4]), torch.tensor([ids + [0] * 12])
+with torch.no_grad():
+    r = lambda t: [round(v, 4) for v in t.tolist()]
+    print("E10 같은 문장, pad 4개 :", "last_token_logits", r(last_token_logits(m10, pad4)[0]), "| [:, -1, :]", r(m10(pad4)[0, -1]))
+    print("E10 같은 문장, pad 12개:", "last_token_logits", r(last_token_logits(m10, pad12)[0]), "| [:, -1, :]", r(m10(pad12)[0, -1]))
+
+# ---- E11. Day 4 테스트 케이스: tests/test_attention_practice.py의 test_matches_hand_calculation (그림 test-day4) ----
+# 테스트와 같은 입력(T = 3, D = 2, query = key = value = x)을 넣고, 테스트가 기대하는 값과 나란히 찍는다.
+from attention_practice import scaled_dot_product_attention
+x11 = torch.tensor([[[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]])
+out11, w11 = scaled_dot_product_attention(x11, x11, x11)
+score11 = torch.tensor([[1.0, 0.0, 1.0], [0.0, 1.0, 1.0], [1.0, 1.0, 2.0]])      # 테스트에 적힌 손계산 score (x @ x^T)
+expect11 = torch.softmax(score11 / math.sqrt(2), dim=-1)
+r3 = lambda t: [[round(v, 3) for v in row] for row in t.tolist()]
+print("E11 x @ x^T", (x11[0] @ x11[0].T).tolist(), "| / sqrt(2)", r3(score11 / math.sqrt(2)))
+print("E11 weight (내 코드)", r3(w11[0]))
+print("E11 weight (테스트 기대값)", r3(expect11))
+print("E11 weight 최대 차이", f"{(w11[0] - expect11).abs().max().item():.1e}", "| 행 합", [round(v, 3) for v in w11[0].sum(-1).tolist()])
+print("E11 context (내 코드)", r3(out11[0]), "| 기대값과 최대 차이", f"{(out11[0] - expect11 @ x11[0]).abs().max().item():.1e}")
+
+# ==== E12~E16. Day별 테스트 케이스 (PRESENTATION "테스트 결과", 그림 test-day3 ~ test-day8) ====
+# tests/의 테스트 하나와 같은 입력을 src/ 코드에 넣는다. 테스트가 seed 없이 무작위 입력을 쓰는 곳은 seed를 0으로 고정했다.
+CFG_TEST = dict(vocab_size=200, context_length=32, emb_dim=32, n_heads=4, n_layers=2, drop_rate=0.0, qkv_bias=False)   # tests/conftest.py의 GPT_CONFIG_TEST
+CFG_TINY = dict(vocab_size=64, context_length=16, emb_dim=16, n_heads=4, n_layers=1, drop_rate=0.0, qkv_bias=False)    # tests/conftest.py의 GPT_CONFIG_TINY
+r4 = lambda t: [round(v, 4) for v in t.tolist()]
+first = lambda o: o[0] if isinstance(o, tuple) else o
+
+# ---- E12. Day 3: test_number_of_samples (token 33개, max_length 8, stride 8) ----
+from dataset import GPTDatasetV1
+class IdTok:                       # tests/test_dataset.py의 IdTokenizer와 같다
+    def encode(self, ids):
+        return list(ids)
+ds12 = GPTDatasetV1(list(range(33)), IdTok(), max_length=8, stride=8)
+print("E12 token 33개, max_length 8, stride 8 → 샘플 수", len(ds12))
+for i in range(len(ds12)):
+    xi, yi = ds12[i]
+    print(f"E12   샘플 {i}: input {xi[0].item()}~{xi[-1].item()} | target {yi[0].item()}~{yi[-1].item()}")
+print("E12 token 8개, max_length 8, stride 1 → 샘플 수", len(GPTDatasetV1(list(range(8)), IdTok(), max_length=8, stride=1)))
+
+# ---- E13. Day 5: test_changing_future_does_not_change_past (위치 5~7을 바꾼다) ----
+from attention import MultiHeadAttention
+torch.manual_seed(0)
+m13 = MultiHeadAttention(d_in=32, d_out=32, context_length=16, dropout=0.0, num_heads=4).eval()
+x13a = torch.randn(1, 8, 32)
+x13b = x13a.clone()
+x13b[0, 5:] = torch.randn(3, 32)
+with torch.no_grad():
+    for tag, kw in (("mask 켬", {}), ("mask 끔", {"causal_mask": False})):
+        d13 = (first(m13(x13a, **kw)) - first(m13(x13b, **kw))).abs().amax(dim=-1)[0]
+        print("E13", tag, "위치별 |출력 차이| 최대", [round(v, 3) for v in d13.tolist()], "| 위치 0~4 최대", f"{d13[:5].max().item():.1e}")
+
+# ---- E14. Day 6: test_shortcut_keeps_input_when_sublayers_output_zero ----
+from model import TransformerBlock
+torch.manual_seed(0)
+blk14 = TransformerBlock(CFG_TEST).eval()
+x14 = torch.randn(2, 6, 32)
+with torch.no_grad():
+    print("E14 그대로일 때 |블록 출력 - 입력| 최대", round((blk14(x14) - x14).abs().max().item(), 3))
+    last_ff14 = [l for l in blk14.ff.layers if isinstance(l, nn.Linear)][-1]
+    for lin in (blk14.att.out_proj, last_ff14):
+        lin.weight.zero_(); lin.bias.zero_()
+    out14 = blk14(x14)
+    print("E14 out_proj와 ff의 마지막 Linear를 0으로: attention 출력 최대 절댓값", first(blk14.att(blk14.norm1(x14))).abs().max().item(),
+          "| ff 출력 최대 절댓값", blk14.ff(blk14.norm2(x14)).abs().max().item())
+    print("E14 입력 x[0, 0, :4]", r4(x14[0, 0, :4]), "| 블록 출력[0, 0, :4]", r4(out14[0, 0, :4]),
+          "| |블록 출력 - 입력| 최대", f"{(out14 - x14).abs().max().item():.1e}")
+
+# ---- E15. Day 7: test_target_position_alignment (정답의 위치를 맞춘 것과 섞은 것) ----
+torch.manual_seed(0)
+m15 = GPTModel(CFG_TEST).eval()
+x15 = torch.randint(0, 200, (3, 8))
+with torch.no_grad():
+    best15 = m15(x15).argmax(dim=-1)
+    shuf15 = best15.transpose(0, 1).reshape(3, 8)
+    la15 = calc_loss_batch(x15, best15, m15, torch.device("cpu")).item()
+    lb15 = calc_loss_batch(x15, shuf15, m15, torch.device("cpu")).item()
+print("E15 logits shape", tuple(m15(x15).shape), "| 위치를 맞춘 정답 loss", round(la15, 4), "| 위치를 섞은 정답 loss", round(lb15, 4),
+      "| ln(200)", round(math.log(200), 4), "| 두 정답이 같은 칸", int((best15 == shuf15).sum()), "/ 24")
+
+# ---- E16. Day 8: test_uses_last_non_pad_position (같은 문장, pad 3개와 5개) ----
+torch.manual_seed(0)
+m16 = prepare_for_classification(GPTModel(CFG_TINY), num_classes=2).eval()
+short16, long16 = torch.tensor([[5, 6, 7, 0, 0, 0]]), torch.tensor([[5, 6, 7, 0, 0, 0, 0, 0]])
+with torch.no_grad():
+    a16, b16 = last_token_logits(m16, short16, 0), last_token_logits(m16, long16, 0)
+    print("E16 pad 3개:", "last_token_logits", r4(a16[0]), "| [:, -1, :]", r4(m16(short16)[0, -1]))
+    print("E16 pad 5개:", "last_token_logits", r4(b16[0]), "| [:, -1, :]", r4(m16(long16)[0, -1]))
+    print("E16 last_token_logits 차이 최대", f"{(a16 - b16).abs().max().item():.1e}", "| shape", tuple(a16.shape),
+          "| [:, -1, :] 차이 최대", round((m16(short16)[0, -1] - m16(long16)[0, -1]).abs().max().item(), 4))
