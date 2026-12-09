@@ -12,8 +12,9 @@
   - images/experiments.py의 출력 E18(노트북 셀 40이 저장한 Smoke checkpoint의 첫 블록 attention weight): head-weights
   - images/experiments.py의 출력 E19(같은 checkpoint에서 token 하나의 query·key·value와 weight × value): qkv-roles, weighted-sum
   - images/experiments.py의 출력 E20(같은 checkpoint에서 query와 key를 점곱한 score): qk-score
+  - images/experiments.py의 출력 E21(같은 checkpoint의 FeedForward에서 첫 Linear 뒤 256칸): gelu-relu
   - images/experiments.py의 출력(src/ 코드로 다시 계산): mask-fill, head-split, shortcut-gradient,
-    gelu-relu, last-position, last-nonpad, freeze-params
+    last-position, last-nonpad, freeze-params
   - images/experiment_nomask.py의 출력: nomask-loss
   - 수치 없음(src/model.py, src/attention.py의 모듈 이름으로 그린 구조): where-day2 ~ where-day8
   - 수치 없음(Day 제목 앞에 붙이는 계열 색 막대): day-bar
@@ -943,50 +944,100 @@ def fig_headconcat(T, path):
 
 # ---------- 11. shortcut 유무에 따른 층별 gradient ----------
 def fig_shortcut(T, path):
-    layers = [1, 2, 3, 4, 5]
-    off = [0.0002, 0.0001, 0.0007, 0.0014, 0.0050]
-    on = [0.2217, 0.2069, 0.3290, 0.2666, 1.3259]
+    # 가로축은 역전파가 가는 순서다: 왼쪽이 층 5(출력 쪽), 오른쪽이 층 1(입력 쪽). 수치는 images/experiments.py E5.
+    xs = [1, 2, 3, 4, 5]
+    off = [0.0002, 0.0001, 0.0007, 0.0014, 0.0050][::-1]      # 적은 순서는 층 1 ~ 층 5, 그리는 순서는 층 5 ~ 층 1
+    on = [0.2217, 0.2069, 0.3290, 0.2666, 1.3259][::-1]
     fig = plt.figure(figsize=(9, 4.6), dpi=200, facecolor=T["surface"])
     fig_title(fig, T, 0.04, 0.95, "숏컷이 없으면 입력 쪽 층의 gradient가 {0.0002까지 줄어든다}")
     fig.text(0.04, 0.865, "Linear + GELU 5층 신경망의 층별 weight gradient(평균 절댓값). 세로축은 로그 눈금", color=T["ink2"], fontsize=10.5, va="top")
     ax = fig.add_axes([0.09, 0.14, 0.72, 0.6]); style_axes(ax, T)
     ax.set_yscale("log")
-    ax.plot(layers, on, color=T["s1"], lw=2, marker="o", ms=8, mec=T["surface"], mew=2, label="숏컷 있음", solid_capstyle="round", clip_on=False, zorder=5)
-    ax.plot(layers, off, color=T["s2"], lw=2, marker="o", ms=8, mec=T["surface"], mew=2, label="숏컷 없음", solid_capstyle="round", clip_on=False, zorder=5)
-    ax.text(5.14, 1.3259, "숏컷 있음 1.3259", color=T["ink"], fontsize=10.5, va="center")
-    ax.text(5.14, 0.0050, "숏컷 없음 0.0050", color=T["ink"], fontsize=10.5, va="center")
-    ax.text(1.0, 0.2217 * 1.75, "0.2217", color=T["ink"], fontsize=10.5, ha="center", va="bottom")
-    ax.text(1.0, 0.0002 * 1.75, "0.0002", color=T["ink"], fontsize=10.5, ha="center", va="bottom")
+    ax.plot(xs, on, color=T["s1"], lw=2, marker="o", ms=8, mec=T["surface"], mew=2, label="숏컷 있음", solid_capstyle="round", clip_on=False, zorder=5)
+    ax.plot(xs, off, color=T["s2"], lw=2, marker="o", ms=8, mec=T["surface"], mew=2, label="숏컷 없음", solid_capstyle="round", clip_on=False, zorder=5)
+    ax.text(5.14, on[-1], f"숏컷 있음 {on[-1]:.4f}", color=T["ink"], fontsize=10.5, va="center")
+    ax.text(5.14, off[-1], f"숏컷 없음 {off[-1]:.4f}", color=T["ink"], fontsize=10.5, va="center")
+    ax.text(1.0, on[0] * 1.75, f"{on[0]:.4f}", color=T["ink"], fontsize=10.5, ha="center", va="bottom")
+    ax.text(1.0, off[0] * 1.75, f"{off[0]:.4f}", color=T["ink"], fontsize=10.5, ha="center", va="bottom")
     ax.set_xlim(0.75, 5.1); ax.set_ylim(0.00005, 5)
-    ax.set_xticks(layers); ax.set_xticklabels(["층 1\n(입력 쪽)", "층 2", "층 3", "층 4", "층 5\n(출력 쪽)"])
+    ax.set_xticks(xs); ax.set_xticklabels(["층 5\n(출력 쪽)", "층 4", "층 3", "층 2", "층 1\n(입력 쪽)"])
     ax.set_yticks([0.0001, 0.001, 0.01, 0.1, 1]); ax.set_yticklabels(["0.0001", "0.001", "0.01", "0.1", "1"])
     ax.minorticks_off()
     ax.set_ylabel("gradient", color=T["ink2"], fontsize=10.5)
     leg = ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.13), ncol=2, frameon=False, fontsize=10.5, handlelength=1.6)
     for t in leg.get_texts():
         t.set_color(T["ink2"])
+    # 가로축 아래에 역전파 방향을 적는다 (층 번호가 거꾸로인 이유)
+    ax.annotate("", xy=(4.1, -0.19), xytext=(3.25, -0.19), xycoords=("data", "axes fraction"), textcoords=("data", "axes fraction"),
+                arrowprops=dict(arrowstyle="-|>", color=T["ink2"], lw=1.2, shrinkA=0, shrinkB=0, mutation_scale=11), annotation_clip=False)
+    ax.text(3.15, -0.19, "역전파가 가는 방향", color=T["ink2"], fontsize=10, ha="right", va="center", transform=ax.get_xaxis_transform())
     save(fig, T, path)
 
 
-# ---------- 12. GELU와 ReLU ----------
+# ---------- 12. FeedForward: Linear → GELU → Linear, 그리고 GELU와 ReLU ----------
+# 점은 images/experiments.py E21: 노트북 셀 40이 저장한 Smoke checkpoint, 첫 블록의 ff, "이 영화는"의 마지막 token "는".
+# 첫 Linear 뒤 256칸(4 * emb_dim)의 값이다. GELU 뒤 값은 src/model.py의 GELU와 같은 식으로 계산한다.
+FF_HIDDEN = [
+    -0.311, 0.005, 0.138, 0.887, -0.345, 1.329, 0.441, 0.031, -0.263, 0.393, -0.315, 0.793, -1.853, 0.891, 0.368, 0.068,
+    -1.408, 0.711, 0.108, -0.701, -0.616, 1.279, -0.262, 1.165, 0.212, 1.142, -0.929, 1.045, 0.330, -0.084, 1.214, 0.829,
+    -0.377, 0.953, 0.357, 0.713, -0.706, -0.280, 0.166, -0.060, -0.529, -0.800, -0.236, -1.405, 1.059, -0.283, 0.723, 0.562,
+    0.062, 0.477, -0.314, -0.536, -0.379, -0.808, -0.130, 1.052, 0.438, -0.145, 0.601, -0.008, 0.559, -0.206, -0.228, -0.965,
+    0.458, 1.376, 0.164, -0.300, -0.224, 0.370, -0.108, 0.425, -0.599, 0.583, 0.204, 0.005, 0.601, -0.879, 0.731, 0.086,
+    -0.324, 0.539, -0.031, -0.297, -0.496, 0.307, -0.301, 1.371, 0.788, 0.902, 0.359, -1.220, -0.149, 0.384, 1.271, 0.149,
+    -0.843, 1.120, 0.056, -0.292, 0.091, -0.119, -0.620, -0.218, -0.600, 1.420, 0.065, -0.571, -0.846, -0.613, -0.601, 0.287,
+    -0.212, 0.541, 0.104, 1.118, -0.335, 0.399, 0.124, 0.622, -1.029, 0.290, -0.754, 0.971, -0.132, 1.088, 0.188, 1.441,
+    0.522, 0.814, 0.938, 0.838, 1.483, 0.805, 0.592, 0.798, -0.810, 0.470, 1.114, -0.423, -0.514, 1.557, -0.460, -0.352,
+    -0.770, -0.217, 0.555, -0.082, 0.736, 0.341, 0.399, 0.579, 0.411, 0.833, -0.464, -0.535, -0.807, 0.536, 0.068, -0.312,
+    0.674, 0.048, 0.263, 0.060, 1.100, 0.341, -0.493, 0.925, -0.277, 0.191, -0.485, 0.108, 0.280, -0.910, -0.325, 0.294,
+    0.133, -0.108, 0.207, 0.739, 0.257, -0.510, 0.163, 1.156, 0.318, 0.380, 0.291, 0.603, 0.422, -0.356, 0.221, 1.976,
+    0.725, -0.875, -0.320, -1.052, 0.675, 0.678, 0.208, -0.736, -0.390, -0.861, 0.680, -0.328, 0.589, -0.061, -0.203, -0.345,
+    -0.305, 0.053, 1.158, 1.246, 0.396, -0.579, 1.347, 0.303, 1.137, -0.332, -1.132, -0.852, -0.145, 0.379, 0.601, 1.045,
+    0.771, 1.067, -0.188, -0.203, -0.561, 0.667, 0.190, -0.510, -0.203, -0.167, 0.119, 0.426, -0.053, 1.310, -0.967, 1.471,
+    0.824, 0.342, -0.738, 0.321, 0.030, 1.383, 1.305, 1.312, -0.186, 0.342, 0.130, -0.046, 0.334, 0.065, -0.439, 0.187]
+LINE_ALPHA = 0.25    # gelu-relu 그림에서 ReLU·GELU 곡선의 불투명도
+
+
 def fig_gelu(T, path):
     gelu = lambda x: 0.5 * x * (1 + math.tanh(math.sqrt(2 / math.pi) * (x + 0.044715 * x ** 3)))   # src/model.py GELU와 같은 식
-    xs = [i / 50 for i in range(-150, 101)]
-    fig = plt.figure(figsize=(9, 4.5), dpi=200, facecolor=T["surface"])
-    fig_title(fig, T, 0.04, 0.95, "GELU는 0 근처에서 부드럽게 휘고, {음수에서도 값이 조금 남는다}")
-    fig.text(0.04, 0.865, "src/model.py의 GELU(tanh 근사)와 ReLU.  x = -1에서 GELU = -0.159, ReLU = 0", color=T["ink2"], fontsize=10.5, va="top")
-    ax = fig.add_axes([0.08, 0.14, 0.86, 0.6]); style_axes(ax, T)
+    after = [gelu(v) for v in FF_HIDDEN]
+    neg = [g for v, g in zip(FF_HIDDEN, after) if v < 0]
+    n_neg, n_pos = len(neg), sum(1 for v in FF_HIDDEN if v > 0)                                    # 105, 151
+    fig = plt.figure(figsize=(9, 5.6), dpi=200, facecolor=T["surface"])
+    fig_title(fig, T, 0.04, 0.96, "FeedForward는 4배로 넓힌 값을 {GELU 곡선으로 휘게 한다}")
+    fig.text(0.04, 0.892, 'Smoke 모델(emb_dim = 64)의 첫 블록, "이 영화는"의 token "는". 점 = 첫 Linear 뒤 256칸(4 * emb_dim)의 실제 값',
+             color=T["ink2"], fontsize=10.5, va="top")
+
+    # 윗줄: 입력 → Linear → GELU → Linear → 출력. 크기는 코드의 변수명으로 적는다.
+    fa = fig.add_axes([0.04, 0.7, 0.92, 0.12]); fa.set_xlim(0, 18); fa.set_ylim(0, 1.3); fa.axis("off")
+    kinds = {"plain": (T["box"], T["axis"], T["ink"], T["ink2"], 1.2),
+             "op": (T["tint"], T["s1"], T["ink"], T["ink"], 1.4),
+             "strong": (T["s1"], T["s1"], T["on_s1"], T["on_s1"], 1.4)}
+    nodes = [("입력", "emb_dim", "plain", 2.2), ("Linear", "emb_dim → 4 * emb_dim", "op", 3.9), ("GELU", None, "strong", 2.2),
+             ("Linear", "4 * emb_dim → emb_dim", "op", 3.9), ("출력", "emb_dim", "plain", 2.2)]
+    x, gp = 0.3, 0.65
+    for i, (name, sub, kind, w) in enumerate(nodes):
+        fc, ec, tc, sc, lw = kinds[kind]
+        box(fa, x, 0.05, w, 1.2, fc, ec, lw=lw)
+        fa.text(x + w / 2, 0.84 if sub else 0.65, name, color=tc, fontsize=11, ha="center", va="center", fontweight="bold")
+        if sub:
+            fa.text(x + w / 2, 0.4, sub, color=sc, fontsize=9.5, ha="center", va="center")
+        if i < len(nodes) - 1:
+            fa.annotate("", xy=(x + w + gp - 0.08, 0.65), xytext=(x + w + 0.08, 0.65),
+                        arrowprops=dict(arrowstyle="-|>", color=T["ink2"], lw=1.2, shrinkA=0, shrinkB=0, mutation_scale=11))
+        x += w + gp
+
+    # 아래: GELU와 ReLU 곡선, 그 위에 실제 256칸
+    ax = fig.add_axes([0.08, 0.11, 0.86, 0.5]); style_axes(ax, T)
+    xs = [i / 50 for i in range(-125, 111)]
     ax.axvline(0, color=T["axis"], lw=1); ax.axhline(0, color=T["axis"], lw=1)
-    ax.plot(xs, [max(0.0, x) for x in xs], color=T["s2"], lw=2, label="ReLU", solid_capstyle="round")
-    ax.plot(xs, [gelu(x) for x in xs], color=T["s1"], lw=2, label="GELU", solid_capstyle="round")
-    ax.plot([-1], [gelu(-1)], marker="o", ms=8, color=T["s1"], mec=T["surface"], mew=2, zorder=6)
-    ax.plot([-1], [0], marker="o", ms=8, color=T["s2"], mec=T["surface"], mew=2, zorder=6)
-    ax.text(-1, gelu(-1) - 0.2, "GELU(-1) = -0.159", color=T["ink"], fontsize=10.5, ha="center", va="top")
-    ax.text(-1, 0.16, "ReLU(-1) = 0", color=T["ink"], fontsize=10.5, ha="center", va="bottom")
-    ax.text(1.02, gelu(1) - 0.12, "GELU(1) = 0.841", color=T["ink"], fontsize=10.5, ha="left", va="top")
-    ax.plot([1], [gelu(1)], marker="o", ms=8, color=T["s1"], mec=T["surface"], mew=2, zorder=6)
-    ax.set_xlim(-3, 2); ax.set_ylim(-0.6, 2.1); ax.set_xticks([-3, -2, -1, 0, 1, 2]); ax.set_yticks([0, 1, 2])
-    ax.set_xlabel("입력 x", color=T["ink2"], fontsize=10.5); ax.set_ylabel("출력", color=T["ink2"], fontsize=10.5)
+    # 곡선은 옅게, 실제 값인 점은 진하게 그린다 (점이 주인공이다)
+    ax.plot(xs, [max(0.0, v) for v in xs], color=T["s2"], lw=2, alpha=LINE_ALPHA, label="ReLU", solid_capstyle="round")
+    ax.plot(xs, [gelu(v) for v in xs], color=T["s1"], lw=2, alpha=LINE_ALPHA, label="GELU", solid_capstyle="round")
+    ax.plot(FF_HIDDEN, after, ls="none", marker="o", ms=5, color=T["s1"], mec=T["surface"], mew=0.8, zorder=6)
+    ax.text(-1.2, -0.42, f"음수였던 {n_neg}칸: 모두 {min(neg):.3f} ~ 0 사이로 눌린다", color=T["ink"], fontsize=10.5, ha="center", va="top")
+    ax.text(2.15, 0.3, f"양수였던 {n_pos}칸: 거의 그대로 지나간다", color=T["ink"], fontsize=10.5, ha="right", va="top")
+    ax.set_xlim(-2.5, 2.2); ax.set_ylim(-0.75, 2.1); ax.set_xticks([-2, -1, 0, 1, 2]); ax.set_yticks([0, 1, 2])
+    ax.set_xlabel("첫 Linear 뒤의 값 (GELU 입력)", color=T["ink2"], fontsize=10.5); ax.set_ylabel("GELU 뒤의 값", color=T["ink2"], fontsize=10.5)
     leg = ax.legend(loc="upper left", bbox_to_anchor=(0.02, 0.98), ncol=2, frameon=False, fontsize=10.5, handlelength=1.6)
     for t in leg.get_texts():
         t.set_color(T["ink2"])

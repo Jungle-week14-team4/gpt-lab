@@ -316,3 +316,24 @@ if ckpt18.exists():
           "| E19의 weight와 최대 차이", f"{(torch.softmax(s20[0, -1] / math.sqrt(Hd19), -1) - w19[0, -1]).abs().max().item():.1e}")
 else:
     print("E20 건너뜀: data/smoke_ckpt.pth 없음")
+
+# ---- E21. Day 6: 같은 모델의 FeedForward에 token 하나를 넣은 값 (그림 gelu-relu) ----
+# 첫 블록의 ff.layers(Linear → GELU → Linear)를 한 단계씩 따라간다. 입력은 attention sublayer 뒤에 norm2를 지난 벡터다.
+# 그림은 "는"의 첫 Linear 뒤 256칸을 GELU 곡선 위에 점으로 찍는다. 그래서 256칸을 모두 출력한다.
+if ckpt18.exists():
+    with torch.no_grad():
+        h21 = h18 + blk18.att(blk18.norm1(h18))                                 # attention sublayer 뒤 (eval이라 dropout 없음)
+        x21 = blk18.norm2(h21)                                                  # (1, 4, 64) FeedForward에 들어가는 벡터
+        lin1_21, gelu21, lin2_21 = blk18.ff.layers
+        a21 = lin1_21(x21); g21 = gelu21(a21); o21 = lin2_21(g21)
+        diff21 = (o21 - blk18.ff(x21)).abs().max().item()
+    a21n, g21n = a21[0, -1], g21[0, -1]                                         # 마지막 token "는"
+    print("E21 shape: 입력", tuple(x21.shape), "| 첫 Linear 뒤", tuple(a21.shape), "| GELU 뒤", tuple(g21.shape), "| 출력", tuple(o21.shape),
+          "| ff(x)와 최대 차이", f"{diff21:.1e}")
+    print('E21 "는"의 첫 Linear 뒤 256칸: 음수', int((a21n < 0).sum()), "칸, 양수", int((a21n > 0).sum()), "칸",
+          "| 최소", round(a21n.min().item(), 3), "최대", round(a21n.max().item(), 3))
+    print('E21 "는"의 GELU 뒤 256칸: 최소', round(g21n.min().item(), 3), "최대", round(g21n.max().item(), 3),
+          "| 음수였던 칸의 GELU 뒤 범위", round(g21n[a21n < 0].min().item(), 3), "~", round(g21n[a21n < 0].max().item(), 3))
+    print('E21 "는"의 첫 Linear 뒤 256칸', r3(a21n))
+else:
+    print("E21 건너뜀: data/smoke_ckpt.pth 없음")

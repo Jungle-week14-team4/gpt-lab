@@ -569,12 +569,16 @@ context_vec = self.out_proj(context_vec)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/gelu-relu-dark.png">
-  <img src="images/gelu-relu-light.png" alt="GELU와 ReLU 곡선. x = -1에서 ReLU는 0, GELU는 -0.159이고, x = 1에서 GELU는 0.841이다" width="100%">
+  <img src="images/gelu-relu-light.png" alt="FeedForward의 흐름과 GELU 곡선. 윗줄은 입력(emb_dim) → Linear(emb_dim → 4 * emb_dim) → GELU → Linear(4 * emb_dim → emb_dim) → 출력(emb_dim)이다. 아래는 GELU와 ReLU 곡선이고, 학습된 Smoke 모델에서 token 는의 첫 Linear 뒤 256칸이 GELU 곡선 위에 점으로 찍혀 있다. 음수였던 105칸은 모두 -0.170에서 0 사이로 눌리고, 양수였던 151칸은 거의 그대로 지나간다" width="100%">
 </picture>
+
+**GELU가 ReLU보다 나은 점**: ReLU는 음수를 모두 0으로 만들어 그 칸의 기울기도 0이 된다. GELU는 음수에도 작은 값과 기울기가 남아, 음수였던 105칸으로도 gradient가 흐른다. 0에서 꺾이지 않고 부드럽게 이어진다.
+
+<sub>점은 노트북 셀 40이 저장한 Smoke checkpoint의 값이다(보조 실험 E21). GELU와 ReLU의 비교는 교재 4.3과 `src/model.py`의 GELU 설명을 따랐다.</sub>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/shortcut-gradient-dark.png">
-  <img src="images/shortcut-gradient-light.png" alt="5층 신경망의 층별 weight gradient. 숏컷이 없으면 입력 쪽부터 0.0002, 0.0001, 0.0007, 0.0014, 0.0050이고, 숏컷이 있으면 0.2217, 0.2069, 0.3290, 0.2666, 1.3259다" width="100%">
+  <img src="images/shortcut-gradient-light.png" alt="5층 신경망의 층별 weight gradient. 가로축은 역전파가 가는 순서로 출력 쪽 층 5에서 입력 쪽 층 1까지다. 숏컷이 없으면 0.0050, 0.0014, 0.0007, 0.0001, 0.0002이고, 숏컷이 있으면 1.3259, 0.2666, 0.3290, 0.2069, 0.2217이다" width="100%">
 </picture>
 
 덧셈은 역전파에서 **gradient를 그대로 복사해** 양쪽으로 보낸다. 숏컷이 없으면 층 1의 gradient가 약 천분의 일이 된다(0.2217 → 0.0002, 보조 실험 E5).
