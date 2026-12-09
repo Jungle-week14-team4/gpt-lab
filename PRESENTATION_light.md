@@ -419,7 +419,7 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 
 <img src="images/head-concat-light.png" alt="head별 결과를 합치는 순서. 위에서 아래로, head 0부터 head 3까지 각각 (T, 16)인 결과 네 개를 이어 붙여 (T, 64)를 만들고, out_proj를 지나 context_vec (T, 64)가 된다. Smoke는 head_dim 16 × head 4개 = emb_dim 64다" width="100%">
 
-<img src="images/causal-mask-weights-light.png" alt="MultiHeadAttention head 0의 attention weight 5 × 5. causal_mask=False에서는 query 위치 1의 행이 0.17, 0.23, 0.22, 0.21, 0.16으로 미래 위치도 weight를 받는다. causal_mask=True에서는 대각선 위쪽이 모두 0이고 같은 행은 0.43, 0.57, 0, 0, 0이다" width="100%">
+<img src="images/causal-mask-weights-light.png" alt="MultiHeadAttention head 0의 attention weight 5 × 5. causal_mask=False에서는 query 위치 1의 행이 0.17, 0.23, 0.22, 0.21, 0.16으로 미래 위치도 weight를 받고, 대각선 위쪽의 이 미래 칸 10개는 빨간 원으로 표시했다. causal_mask=True에서는 대각선 위쪽이 모두 0이고 같은 행은 0.43, 0.57, 0, 0, 0이다" width="100%">
 
 <sub>셀 26의 출력이다. 대각선 위쪽이 미래 칸이다.</sub>
 
@@ -739,7 +739,7 @@ idx = torch.cat((idx, idx_next), dim=1)
 | loss에 쓰는 위치 | 모든 위치 | 문장마다 한 위치 |
 | 학습하는 가중치 | 전부 | 마지막 블록 + `final_norm` + 새 `out_head` |
 
-<img src="images/freeze-params-light.png" alt="prepare_for_classification 뒤 Smoke 모델의 부분별 parameter 수. tok_emb 19,200, pos_emb 2,048, 블록 1 49,792개는 동결이고, 마지막 블록 49,792, final_norm 128, 새 out_head 130개는 학습 가능하다. 전체 121,090개 중 50,050개(41.3%)만 학습한다" width="100%">
+<img src="images/freeze-params-light.png" alt="prepare_for_classification 뒤 Smoke 모델. 위는 모델 순서대로 놓은 부분 여섯 개로, 입력 쪽 tok_emb 19,200, pos_emb 2,048, 블록 1 49,792개는 동결(회색)이고, 맨 끝 블록 2 49,792, final_norm 128, 새로 만든 out_head 130개는 학습(파랑)한다. 아래는 같은 순서로 이어 붙인 막대로, 전체 121,090개 중 동결 71,040개(58.7%), 학습 50,050개(41.3%)다" width="100%">
 
 **동결** = `requires_grad=False`. Smoke는 121,090개 중 50,050개(41.3%)만 학습한다(셀 47).
 

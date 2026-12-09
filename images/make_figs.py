@@ -58,9 +58,9 @@ plt.rcParams["axes.unicode_minus"] = False
 
 THEMES = {
     "light": dict(surface="#ffffff", ink="#191919", ink2="#666666", grid="#e7e7e7", axis="#c2c2c2",
-                  s1="#257de0", s2="#f04452", tint="#cce3fd", box="#f3f3f3", on_s1="#ffffff", frame="#d1d9e0", panel="#f2f4f6"),
+                  s1="#257de0", s2="#f04452", tint="#cce3fd", tint2="#fdd5d9", box="#f3f3f3", on_s1="#ffffff", frame="#d1d9e0", panel="#f2f4f6"),
     "dark": dict(surface="#0d1117", ink="#efefef", ink2="#9c9c9c", grid="#303030", axis="#474747",
-                 s1="#338ced", s2="#f04452", tint="#0e3d7e", box="#1c2128", on_s1="#ffffff", frame="#3d444d", panel="#161b22"),
+                 s1="#338ced", s2="#f04452", tint="#0e3d7e", tint2="#6e1c26", box="#1c2128", on_s1="#ffffff", frame="#3d444d", panel="#161b22"),
 }
 
 
@@ -450,8 +450,9 @@ def fig_causal(T, path):
                 future = j > i
                 ax.add_patch(Rectangle((j - 0.47, i - 0.47), 0.94, 0.94, fc=T["grid"] if (masked and future) else T["surface"], ec=T["grid"], lw=1))
                 w = W[i][j]
+                leak = future and not masked              # mask가 없어 미래 위치가 weight를 받은 칸
                 if w > 0:
-                    ax.add_patch(Circle((j, i - 0.1), 0.34 * math.sqrt(w), fc=ramp(T, (w - lo) / (hi - lo)), ec="none"))
+                    ax.add_patch(Circle((j, i - 0.1), 0.34 * math.sqrt(w), fc=ramp(T, (w - lo) / (hi - lo), red=leak), ec="none"))
                 ax.text(j, i + 0.33, f"{w:.2f}" if w > 0 else "0", color=T["ink"] if w > 0 else T["ink2"], fontsize=8.5, ha="center", va="center")
         ax.text(-0.5, 4.85, name, color=T["ink"], fontsize=11.5, va="center")
         if masked:
@@ -463,6 +464,9 @@ def fig_causal(T, path):
                 ax.add_patch(Rectangle((bx + bw * k / n, 4.74), bw / n * 1.05, 0.22, fc=ramp(T, k / (n - 1)), ec="none", clip_on=False))
             ax.text(bx - 0.1, 4.85, f"{lo:.2f}", color=T["ink2"], fontsize=9.5, ha="right", va="center")
             ax.text(bx + bw + 0.1, 4.85, f"{hi:.2f}", color=T["ink2"], fontsize=9.5, ha="left", va="center")
+            for k in range(n):                          # 빨강 범례: 같은 농도 기준의 빨강 막대
+                ax.add_patch(Rectangle((bx + bw * k / n, 5.19), bw / n * 1.05, 0.22, fc=ramp(T, k / (n - 1), red=True), ec="none", clip_on=False))
+            ax.text(bx - 0.1, 5.3, "미래 위치가 받은 weight (정답이 새는 칸)", color=T["ink2"], fontsize=9.5, ha="right", va="center")
     save(fig, T, path)
 
 
@@ -1134,27 +1138,42 @@ def fig_lastnonpad(T, path):
 
 
 # ---------- 15. Day 8: 동결 범위 ----------
+# 위: 모델 순서대로 부분 6개(동결 회색, 학습 파랑)와 parameter 수. 아래: 같은 순서로 이어 붙인 100% 막대.
+# "맨 끝만 학습한다"(위치)와 "41.3%만 학습한다"(비율)를 한 장에 보인다. 수치는 노트북 셀 47과 images/experiments.py.
+FZ = [("tok_emb", "tok_emb", 19200, False), ("pos_emb", "pos_emb", 2048, False), ("블록 1", "블록 1", 49792, False),
+      ("블록 2 (마지막)", "블록 2\n(마지막)", 49792, True), ("final_norm", "final_norm", 128, True),
+      ("out_head (새로 만듦)", "out_head\n(새로 만듦)", 130, True)]
+
+
 def fig_freeze(T, path):
-    parts = [("tok_emb", 19200, False), ("pos_emb", 2048, False), ("블록 1", 49792, False),
-             ("블록 2 (마지막)", 49792, True), ("final_norm", 128, True), ("out_head (새로 만듦)", 130, True)]
-    fig = plt.figure(figsize=(9, 4.4), dpi=200, facecolor=T["surface"])
-    fig_title(fig, T, 0.04, 0.95, "Smoke 분류 모델은 가중치의 {41.3%만} 학습한다")
-    fig.text(0.04, 0.86, "prepare_for_classification 뒤의 부분별 parameter 수.  전체 121,090개 중 50,050개가 학습 가능", color=T["ink2"], fontsize=10.5, va="top")
-    ax = fig.add_axes([0.24, 0.16, 0.6, 0.56]); ax.set_facecolor(T["surface"])
-    ax.set_xlim(0, 56000); ax.set_ylim(len(parts) - 0.4, -0.6)
-    for s_ in ("top", "right", "bottom"):
-        ax.spines[s_].set_visible(False)
-    ax.spines["left"].set_color(T["axis"])
-    ax.set_xticks([]); ax.set_yticks(range(len(parts))); ax.set_yticklabels([p[0] for p in parts])
-    ax.tick_params(colors=T["ink"], length=0, labelsize=10.5)
-    for k, (name, n, train) in enumerate(parts):
-        ax.add_patch(Rectangle((0, k - 0.2), n, 0.4, fc=T["s1"] if train else T["box"], ec=T["s1"] if train else T["axis"], lw=1))
-        ax.text(n + 900, k, f"{n:,}  ·  {'학습' if train else '동결'}", color=T["ink"], fontsize=10.5, va="center")
-    lx = 0.24
-    for fc, ec, lab in [(T["s1"], T["s1"], "학습 가능 (requires_grad=True)"), (T["box"], T["axis"], "동결 (requires_grad=False)")]:
-        fig.patches.append(Rectangle((lx, 0.045), 0.022, 0.032, transform=fig.transFigure, fc=fc, ec=ec, lw=1))
-        fig.text(lx + 0.03, 0.061, lab, color=T["ink2"], fontsize=10, va="center")
-        lx += 0.33
+    total = sum(p[2] for p in FZ); trained = sum(p[2] for p in FZ if p[3])
+    fig, ax = canvas(T, 9, 3.6, (0, 18), (0.6, 7.8))
+    title(ax, T, 0.5, 7.4, f"Smoke 분류 모델은 가중치의 {{{trained / total:.1%}만}} 학습한다",
+          f"prepare_for_classification 뒤의 모델. 위: 부분별 parameter 수, 아래: 전체 {total:,}개에서 차지하는 몫")
+    # 위: 모델 흐름
+    x0, x1, y, h, gap = 0.5, 17.5, 4.0, 1.25, 0.42
+    w = (x1 - x0 - gap * (len(FZ) - 1)) / len(FZ)
+    for k, (_, label, n, tr) in enumerate(FZ):
+        x = x0 + k * (w + gap)
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.14", fc=T["s1"] if tr else T["panel"], ec="none"))
+        ax.text(x + w / 2, y + h / 2, label, color=T["on_s1"] if tr else T["ink"], fontsize=10.5, ha="center", va="center",
+                fontweight="bold", linespacing=1.3)
+        ax.text(x + w / 2, y - 0.38, f"{n:,}", color=T["ink"], fontsize=10.5, ha="center", va="center")
+        ax.text(x + w / 2, y - 0.82, "학습" if tr else "동결", color=T["s1"] if tr else T["ink2"], fontsize=9.5, ha="center", va="center",
+                fontweight="bold" if tr else "normal")
+        if k:
+            ax.add_patch(FancyArrowPatch((x - gap + 0.06, y + h / 2), (x - 0.06, y + h / 2), arrowstyle="-|>", mutation_scale=8,
+                                         color=T["axis"], lw=1.1, shrinkA=0, shrinkB=0))
+    # 아래: 100% 막대 (같은 순서). final_norm·out_head는 폭이 0.02단위쯤이라 파란 조각 끝에 붙어 보인다.
+    by, bh, s, x = 1.5, 0.75, (x1 - x0) / total, x0
+    for _, _, n, tr in FZ:
+        ax.add_patch(Rectangle((x, by), n * s, bh, fc=T["s1"] if tr else T["grid"], ec=T["surface"], lw=1.5))
+        x += n * s
+    xs = x0 + (total - trained) * s
+    ax.text((x0 + xs) / 2, by + bh / 2, f"동결  {total - trained:,}개 · {1 - trained / total:.1%}", color=T["ink"], fontsize=10.5,
+            ha="center", va="center", fontweight="bold")
+    ax.text((xs + x1) / 2, by + bh / 2, f"학습  {trained:,}개 · {trained / total:.1%}", color=T["on_s1"], fontsize=10.5,
+            ha="center", va="center", fontweight="bold")
     save(fig, T, path)
 
 
@@ -1474,10 +1493,11 @@ def check_line(ax, T, x, y, w, cond, result):
     ax.text(x + w * 0.56 + 1.0, y + 0.475, result, color=T["ink"], fontsize=10.5, va="center", fontweight="bold")
 
 
-def ramp(T, t):
+def ramp(T, t, red=False):
     """크기가 있는 값(weight)의 색. t = 0이면 옅은 파랑(tint 쪽), t = 1이면 계열 색 s1.
+    red=True면 같은 방식으로 tint2 → s2(빨강). 문제가 되는 값을 같은 농도 기준으로 칠할 때 쓴다.
     색상은 그대로 두고 농도만 바꾼다. 값은 항상 숫자로도 적는다(색만으로 구분하지 않는다)."""
-    a, b = (matplotlib.colors.to_rgb(T[k]) for k in ("tint", "s1"))
+    a, b = (matplotlib.colors.to_rgb(T[k]) for k in (("tint2", "s2") if red else ("tint", "s1")))
     t = 0.2 + 0.8 * max(0.0, min(1.0, t))
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 
