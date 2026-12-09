@@ -29,7 +29,7 @@
 | [2](#s2) | 핵심 구현: [Day 2](#day2) · [Day 3](#day3) · [Day 4](#day4) · [Day 5](#day5) · [Day 6](#day6) · [Day 7](#day7) · [Day 8](#day8) |
 | [3](#s3) | 검증 결과 |
 | [4](#s4) | 규모별 실행 |
-| [5](#s5) | 추가 실험: 실행 환경 비교 · Basic 10 epoch |
+| [5](#s5) | 번외: 실행 환경 비교 · Basic 10 epoch |
 | [6](#s6) | 참고와 AI 사용 |
 
 ---
@@ -913,7 +913,7 @@ batch 하나를 반복해 외우게 했다(셀 39). **token shift에서 loss까�
 
 - vocabulary 크기가 다르면 loss 값끼리 비교할 수 없어서, **기준값 `ln(V)`에서 내려온 폭**으로 본다(Smoke 1.27, Light 1.27, Basic 1.20).
 
-<sub>Smoke는 셀 40, Light는 셀 49, Basic은 셀 52의 출력이다. 내려온 폭은 기준값(5.704, 6.908, 8.006)에서 마지막 validation loss를 뺀 값이다. 모두 내 CPU에서 실행한 값이고, 장치가 다르면 Light·Basic 결과가 조금 달라진다([5. 추가 실험](#s5)).</sub>
+<sub>Smoke는 셀 40, Light는 셀 49, Basic은 셀 52의 출력이다. 내려온 폭은 기준값(5.704, 6.908, 8.006)에서 마지막 validation loss를 뺀 값이다. 모두 내 CPU에서 실행한 값이고, 장치가 다르면 Light·Basic 결과가 조금 달라진다([5. 번외](#s5)).</sub>
 
 <details>
 <summary>실행 환경과 조건</summary>
@@ -1045,7 +1045,7 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 
 <a id="s5"></a>
 
-# 5. 추가 실험
+# 5. 번외
 
 과제가 정한 실행 범위 밖에서 따로 확인한 결과다.
 
@@ -1169,7 +1169,7 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 | AI (Claude) | Day 2: 내가 쓴 `merge_pair`, `train`이 실패한 이유. 정답 코드가 아니라 원인과 힌트만 요청 | 직접 구현하고 pytest 실행 | `test_bpe.py` 17 passed, 손계산과 일치 |
 | AI (Claude) | Day 4: 구현 코드 리뷰(dropout 위치). Day 5: mask를 넘기는 방법 | 직접 구현 | `test_attention_practice.py` 10 passed, `test_attention.py` 12 passed |
 | AI (Claude) | Day 8 `last_token_logits`: 빈칸 4개짜리 실습 스크립트와 단계별 힌트를 받아 한 줄씩 작성<br/>Day 8 `prepare_for_classification`: 교재 6.5 코드를 바탕으로 쓰고, `in_features`의 뜻과 `emb_dim`을 얻는 힌트를 받음 | 교재 6.5 읽기, `prepare_for_classification` 먼저 작성 | `test_finetune.py` 11 passed <!-- TODO: 실습 스크립트를 직접 실행해 확인한 내용 --> |
-| AI (Claude) | [5. 추가 실험](#s5): Basic GPU 실행 스크립트(`images/basic_gpu_run.py`) 작성, 장치별 결과 차이의 원인을 코드로 설명, 그림 작성 | <!-- TODO: 먼저 시도한 것 --> | 두 팀원의 실험과 대조, GPU 실행 로그와 수치 대조 |
+| AI (Claude) | [5. 번외](#s5): Basic GPU 실행 스크립트(`images/basic_gpu_run.py`) 작성, 장치별 결과 차이의 원인을 코드로 설명, 그림 작성 | <!-- TODO: 먼저 시도한 것 --> | 두 팀원의 실험과 대조, GPU 실행 로그와 수치 대조 |
 
 [repo-sha]: https://github.com/Jungle-week14-team4/gpt-lab/tree/750fe93cd0be01dedbc852d0b64850bdd53fa8e8
 [nb]: https://github.com/Jungle-week14-team4/gpt-lab/blob/fdde7380c2fdae5871a4d516e8d110792cebdb2c/gpt-lab.ipynb
