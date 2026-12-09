@@ -694,7 +694,7 @@ def fig_gen(T, path):
                         va="center", **_gen_font(s))
                 x += _tw(ax, s, fs, bold)
         y -= max(len(lines) * lh, 2 * lh) + 0.75
-    for yy in seps:                                     # 각 행의 위쪽 줄만 긋는다. 마지막 행 아래에는 긋지 않는다
+    for yy in seps[1:]:                                 # 행과 행 사이에만 줄을 긋는다 (첫 행 위, 마지막 행 아래에는 없다)
         ax.plot([xl, 17.5], [yy, yy], color=T["grid"], lw=1)
     ax.plot([xk, xk], [ys[-1], 12.0], color=T["ink2"], lw=1.2)
     for yy in ys:
