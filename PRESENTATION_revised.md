@@ -548,16 +548,16 @@ context_vec = self.out_proj(context_vec)
 - 입력과 출력의 shape `(B, T, C)`가 같아서 **블록을 N번 쌓을 수 있다**.
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/gelu-relu-dark.png">
+  <img src="images/gelu-relu-light.png" alt="GELU와 ReLU 곡선. x = -1에서 ReLU는 0, GELU는 -0.159이고, x = 1에서 GELU는 0.841이다" width="100%">
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/shortcut-gradient-dark.png">
   <img src="images/shortcut-gradient-light.png" alt="5층 신경망의 층별 weight gradient. 숏컷이 없으면 입력 쪽부터 0.0002, 0.0001, 0.0007, 0.0014, 0.0050이고, 숏컷이 있으면 0.2217, 0.2069, 0.3290, 0.2666, 1.3259다" width="100%">
 </picture>
 
 덧셈은 역전파에서 **gradient를 그대로 복사해** 양쪽으로 보낸다. 숏컷이 없으면 층 1의 gradient가 약 천분의 일이 된다(0.2217 → 0.0002, 보조 실험 E5).
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/gelu-relu-dark.png">
-  <img src="images/gelu-relu-light.png" alt="GELU와 ReLU 곡선. x = -1에서 ReLU는 0, GELU는 -0.159이고, x = 1에서 GELU는 0.841이다" width="100%">
-</picture>
 
 <br/>
 
@@ -1130,7 +1130,6 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 | AI (Claude) | Day 2: 내가 쓴 `merge_pair`, `train`이 실패한 이유. 정답 코드가 아니라 원인과 힌트만 요청 | 직접 구현하고 pytest 실행 | `test_bpe.py` 17 passed, 손계산과 일치 |
 | AI (Claude) | Day 4: 구현 코드 리뷰(dropout 위치). Day 5: mask를 넘기는 방법 | 직접 구현 | `test_attention_practice.py` 10 passed, `test_attention.py` 12 passed |
 | AI (Claude) | Day 8 `last_token_logits`: 빈칸 4개짜리 실습 스크립트와 단계별 힌트를 받아 한 줄씩 작성<br/>Day 8 `prepare_for_classification`: 교재 6.5 코드를 바탕으로 쓰고, `in_features`의 뜻과 `emb_dim`을 얻는 힌트를 받음 | 교재 6.5 읽기, `prepare_for_classification` 먼저 작성 | `test_finetune.py` 11 passed <!-- TODO: 실습 스크립트를 직접 실행해 확인한 내용 --> |
-| AI (Claude) | 이 발표 자료와 REPORT.md에서 AI가 작성한 것<br/>• 문장: 초안, 작성 지침에 맞춘 보강, 노트북 출력 대조, 중복·어색한 문장 첨삭(Claude Code)<br/>• 그림: Mermaid 그림, PNG 그림 37종(Day별 테스트 케이스 그림 6종 포함), Day 제목 앞의 색 막대<br/>• 실험: 보조 실험(`images/experiments.py`, `images/experiment_nomask.py`) | 대화에서 내가 답한 내용과 저장소 코드·노트북 출력을 재료로 줌 | <!-- TODO: 읽고 고친 부분, 수치를 노트북과 대조한 방법 --> |
 
 [repo-sha]: https://github.com/Jungle-week14-team4/gpt-lab/tree/750fe93cd0be01dedbc852d0b64850bdd53fa8e8
 [nb]: https://github.com/Jungle-week14-team4/gpt-lab/blob/fdde7380c2fdae5871a4d516e8d110792cebdb2c/gpt-lab.ipynb
