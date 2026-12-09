@@ -1,4 +1,4 @@
-"""gpt-lab REPORT.md·PRESENTATION.md용 그림 생성 (Day 2~8, 38종 × 라이트·다크).
+"""gpt-lab REPORT.md·PRESENTATION.md용 그림 생성 (Day 2~8, 39종 × 라이트·다크).
 
 수치 출처
   - gpt-lab.ipynb(커밋 f30406f)의 셀 출력: bpe-merge, hangul-bytes, sqrt-d-scaling, causal-mask-weights,
@@ -11,6 +11,7 @@
   - images/experiments.py의 출력 E17(노트북 셀 21과 같은 코드로 다시 계산한 score): sqrt-d-scaling의 score 행
   - images/experiments.py의 출력 E18(노트북 셀 40이 저장한 Smoke checkpoint의 첫 블록 attention weight): head-weights
   - images/experiments.py의 출력 E19(같은 checkpoint에서 token 하나의 query·key·value와 weight × value): qkv-roles, weighted-sum
+  - images/experiments.py의 출력 E20(같은 checkpoint에서 query와 key를 점곱한 score): qk-score
   - images/experiments.py의 출력(src/ 코드로 다시 계산): mask-fill, head-split, shortcut-gradient,
     gelu-relu, last-position, last-nonpad, freeze-params
   - images/experiment_nomask.py의 출력: nomask-loss
@@ -223,10 +224,11 @@ def fig_scaling(T, path):
     # weight는 노트북 셀 21의 출력, score는 같은 코드(seed 0)로 다시 계산한 값(images/experiments.py E17)이다.
     raw = [-4.508, -6.386, 3.819, -5.284, 1.889]
     scaled = [-0.564, -0.798, 0.477, -0.661, 0.236]
-    panels = [("score를 sqrt(D) = 8로 나눈 뒤 softmax", scaled, [0.129, 0.102, 0.365, 0.117, 0.287],
-               "가장 큰 값과 작은 값의 차이가 1.28이라 weight가 다섯 칸에 퍼진다"),
-              ("나누지 않고 softmax", raw, [0.0, 0.0, 0.873, 0.0, 0.127],
-               "차이가 10.2로 커서 key 2 한 칸이 weight 0.873을 가져간다")]
+    # 왼쪽이 나누지 않은 쪽, 오른쪽이 나눈 쪽이다 (mask-fill 그림과 같은 순서: 문제 → 해결)
+    panels = [("나누지 않고 softmax", raw, [0.0, 0.0, 0.873, 0.0, 0.127],
+               "가장 큰 값과 작은 값의 차이가 10.2라 key 2가 0.873을 가져간다"),
+              ("score를 sqrt(D) = 8로 나눈 뒤 softmax", scaled, [0.129, 0.102, 0.365, 0.117, 0.287],
+               "차이가 1.28로 줄어 weight가 다섯 칸에 퍼진다")]
     nonzero = [w for _, _, ws, _ in panels for w in ws if w > 0]
     lo, hi = min(nonzero), max(nonzero)                 # 두 패널이 같은 색 기준을 쓴다
     fig, ax = canvas(T, 9, 4.7, (0, 18), (0, 9.4))
@@ -302,6 +304,65 @@ def fig_qkv(T, path):
     ax.text(0.5, 1.25, "같은 x에서 나왔지만 세 벡터의 값이 서로 다르다. Linear마다 학습된 가중치가 다르기 때문이다",
             color=T["ink2"], fontsize=10, va="center")
     save(fig, T, path)
+
+
+# ---------- 3-2-2. query와 key를 점곱해 score를 만든다 ----------
+# 수치는 images/experiments.py E20: E19와 같은 checkpoint·입력, head 0, query는 마지막 token "는".
+def fig_qkscore(T, path):
+    NAMES = ["이", "공백 + 영의 첫 byte", "영의 나머지 + 화", "는"]
+    Q = [-0.479, 1.144, -0.887, 0.100]
+    K = [[-0.501, 0.931, -0.543, 0.050], [-0.479, -1.182, -0.501, -0.065],
+         [0.245, -0.130, -0.188, -0.911], [1.243, -0.012, -0.411, -0.455]]
+    SC = [1.306, -1.086, -0.907, -2.300]
+    fig, ax = canvas(T, 9, 6.3, (0, 18), (0, 12.6))
+    title(ax, T, 0.5, 12.2, "query와 key를 {점곱해 score}를 만든다",
+          '같은 모델의 head 하나(head 0). query는 token "는". query와 key는 16칸 중 앞 4칸의 값')
+    x0, wc, gap, ch, step = 5.2, 2.7, 0.12, 0.9, 1.04
+    xe = x0 + 4 * wc + 3 * gap
+    xm = x0 + 2 * wc + 1.5 * gap
+    cx = lambda j: x0 + j * (wc + gap) + wc / 2
+    hrow = 0.45                                         # 단 이름(가운데)에서 첫 행 위까지
+    g, alen = 0.3, 0.8                                  # 화살표 위·아래에 두는 간격(둘이 같다), 화살표 길이
+    blue, plain = (T["tint"], T["s1"]), (T["surface"], T["axis"])
+
+    def row(ytop, label, vals, style, me=False, dots=True):
+        y = ytop - ch
+        ax.text(0.5, y + ch / 2, label, color=T["ink"], fontsize=10.5, va="center", fontweight="bold" if me else "normal")
+        for j, v in enumerate(vals):
+            box(ax, x0 + j * (wc + gap), y, wc, ch, style[0], style[1], f"{v:.3f}", T["ink"], 11,
+                bold=me and not dots and j == 0)
+        if dots:
+            ax.text(xe + 0.3, y + ch / 2, "…", color=T["ink2"], fontsize=12, va="center")
+        return y
+
+    def arrow(ybot, label):
+        """ybot에서 g만큼 띄우고 시작해 alen만큼 내려간다. 돌려주는 값은 화살표 끝에서 다시 g만큼 내려간 y.
+        선의 시작은 좌표보다 2px 위에서, 화살촉 끝은 2px 위에서 그려진다. 그만큼(0.02) 내려서 위·아래 간격을 같게 한다."""
+        y0 = ybot - g - 0.02
+        ax.annotate("", xy=(xm, y0 - alen), xytext=(xm, y0),
+                    arrowprops=dict(arrowstyle="-|>", color=T["ink2"], lw=1.2, shrinkA=0, shrinkB=0, mutation_scale=11))
+        ax.text(xm + 0.3, y0 - alen / 2, label, color=T["ink2"], fontsize=10, va="center")
+        return ybot - 2 * g - alen
+
+    # 1단: query
+    ytop = 9.7
+    ax.text(0.5, ytop + hrow, "query", color=T["ink2"], fontsize=10, va="center")
+    yb = row(ytop, "는", Q, blue, me=True)
+    # 2단: key (화살표 끝에서 g 아래가 첫 key 행의 위쪽)
+    ytop = arrow(yb, "key와 같은 칸끼리 곱해 모두 더한다 (점곱)")
+    ax.text(0.5, ytop + hrow, "key", color=T["ink2"], fontsize=10, va="center")
+    for n, (name, ks) in enumerate(zip(NAMES, K)):
+        yb = row(ytop - n * step, name, ks, plain)
+    # 3단: score (화살표 끝에서 g 아래가 열 이름 글자의 위쪽)
+    yhead = arrow(yb, "query 하나와 key 하나마다 숫자 하나") + QK_HEAD_SHIFT
+    ax.text(0.5, yhead, "score", color=T["ink2"], fontsize=10, va="top")
+    for j, name in enumerate(NAMES):
+        ax.text(cx(j), yhead, name, color=T["ink2"], fontsize=9.5, ha="center", va="top")
+    row(yhead - 0.62, "는", SC, blue, me=True, dots=False)
+    save(fig, T, path)
+
+
+QK_HEAD_SHIFT = 0.03  # va="top"은 글자 상자의 위쪽에 맞춘다. 글자 획은 그보다 3px 아래에서 시작하므로 그만큼 올려 준다
 
 
 # ---------- 3-3. weight를 곱한 value를 더해 새 벡터를 만든다 ----------
@@ -1161,7 +1222,7 @@ FIGS = {"bpe-merge": fig_bpe, "hangul-bytes": fig_hangul, "next-token-window": f
         "smoke-loss": fig_smoke, "last-nonpad": fig_lastnonpad, "freeze-params": fig_freeze,
         "nomask-loss": fig_nomask, "clf-light-loss": fig_clf_light, "scale-loss": fig_scale_loss,
         "head-weights": fig_headweights, "head-concat": fig_headconcat,
-        "qkv-roles": fig_qkv, "weighted-sum": fig_weightedsum, "clf-predictions": fig_clf_pred,
+        "qkv-roles": fig_qkv, "qk-score": fig_qkscore, "weighted-sum": fig_weightedsum, "clf-predictions": fig_clf_pred,
         "generation-samples": fig_gen}
 FIGS.update({f"where-day{d}": make_where(d) for d in WHERE})
 
@@ -1255,8 +1316,8 @@ def fig_test4(T, path):
                                 fc=ramp(T, (w - lo) / (hi - lo)), ec="none"))
             ax.text(x3 + c * wx + 1.0, cy(r) + ch / 2, f"{w:.3f}", color=T["ink"], fontsize=9.5, ha="center", va="center")
     ramp_bar(ax, T, x3 + 2 * wx + ww - 2.9, cy(2) - 0.62, 2.0, f"{lo:.3f}", f"{hi:.3f}")
-    arrow(x1 + sx + cw + 0.2, x2 - 0.2, "내적\nx @ x.T")
-    arrow(x2 + 2 * sx + cw + 0.2, x3 - 0.2, "÷ sqrt(2)\nsoftmax")
+    arrow(x1 + sx + cw + 0.2, x2 - 0.2, "점곱\nx @ x.T")
+    arrow(x2 + 2 * sx + cw + 0.2, x3 - 0.2, "÷ sqrt(D)\nsoftmax")
     check_line(ax, T, 0.5, 1.25, 17.0, "기대값과의 차이 ≤ 1e-5", "최대 차이 0,  각 행의 합 1  →  통과")
     save(fig, T, path)
 

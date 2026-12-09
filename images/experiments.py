@@ -300,3 +300,19 @@ if ckpt18.exists():
           "| weight @ value를 직접 더한 값과 최대 차이", f"{(ctx19[0, -1] - (w19[0, -1, :, None] * v19[0]).sum(0)).abs().max().item():.1e}")
 else:
     print("E19 건너뜀: data/smoke_ckpt.pth 없음")
+
+# ---- E20. Day 4: 같은 모델에서 query와 key를 점곱해 만든 score (그림 qk-score) ----
+# E19의 head 0 query, key를 그대로 쓴다. query는 마지막 token "는", key는 token 네 개다.
+# score를 sqrt(head_dim) = 4로 나눠 softmax하면 E19의 weight와 같은지도 본다.
+if ckpt18.exists():
+    with torch.no_grad():
+        s20 = q19 @ k19.transpose(-2, -1)                                       # (1, 4, 4) 행은 query, 열은 key
+    print("E20 score shape", tuple(s20.shape), '| "는"의 query 앞 4칸 (head 0)', r3(q19[0, -1, :4]))
+    for j in range(4):
+        print("E20 token", j, "의 key 앞 4칸 (head 0)", r3(k19[0, j, :4]),
+              '| "는"의 query와 점곱(16칸)', round((q19[0, -1] * k19[0, j]).sum().item(), 3))
+    print('E20 "는" 행의 score', r3(s20[0, -1]), "| sqrt(16)으로 나눈 값", r3(s20[0, -1] / math.sqrt(Hd19)))
+    print('E20 softmax한 weight', r3(torch.softmax(s20[0, -1] / math.sqrt(Hd19), -1)),
+          "| E19의 weight와 최대 차이", f"{(torch.softmax(s20[0, -1] / math.sqrt(Hd19), -1) - w19[0, -1]).abs().max().item():.1e}")
+else:
+    print("E20 건너뜀: data/smoke_ckpt.pth 없음")
