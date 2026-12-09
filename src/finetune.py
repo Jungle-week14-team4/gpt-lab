@@ -129,7 +129,10 @@ def last_token_logits(model, input_batch, pad_token_id=0):
         뒤쪽이 <pad>로 채워져 있으면 padding 자리를 읽게 됩니다.
         같은 문장인데 padding 길이만 달라도 결과가 바뀝니다. 테스트가 이걸 잡습니다.
     """
-    raise NotImplementedError("last_token_logits를 구현하세요.")
+    logits = model(input_batch)
+    not_pad = input_batch != pad_token_id
+    last = (not_pad.sum(dim = 1) - 1).clamp(min = 0)
+    return logits[torch.arange(input_batch.shape[0], device=input_batch.device), last]
 
 
 def calc_accuracy_loader(data_loader, model, device, num_batches=None, pad_token_id=0):
