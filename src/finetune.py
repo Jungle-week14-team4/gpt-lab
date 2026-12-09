@@ -97,7 +97,23 @@ def prepare_for_classification(model, num_classes=2):
 
     out_head를 교체하면 이 model로는 더 이상 다음 token을 생성할 수 없습니다.
     """
-    raise NotImplementedError("prepare_for_classification을 구현하세요.")
+
+    for m in model.parameters():
+        m.requires_grad=False
+
+    out_head = model.out_head.in_features
+    model.out_head = torch.nn.Linear(
+        in_features = out_head,
+        out_features = num_classes
+    )
+    
+    for m in model.final_norm.parameters():
+        m.requires_grad=True
+        
+    for m in model.trf_blocks[-1].parameters():
+        m.requires_grad=True
+    
+    return model
 
 
 def last_token_logits(model, input_batch, pad_token_id=0):
