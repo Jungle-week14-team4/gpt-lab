@@ -1,8 +1,9 @@
-"""gpt-lab REPORT.md·PRESENTATION.md용 그림 생성 (Day 2~8, 30종 × 라이트·다크).
+"""gpt-lab REPORT.md·PRESENTATION.md용 그림 생성 (Day 2~8, 31종 × 라이트·다크).
 
 수치 출처
   - gpt-lab.ipynb(커밋 f30406f)의 셀 출력: bpe-merge, hangul-bytes, sqrt-d-scaling, causal-mask-weights,
     attention-arcs, tiny-batch-overfit, smoke-loss
+  - gpt-lab.ipynb(커밋 fdde738) 셀 50의 출력: clf-light-loss
   - 과제 문서 예시 [10, 11, 12, 13, 14]: next-token-window
   - images/experiments.py의 출력(src/ 코드로 다시 계산): mask-fill, head-split, shortcut-gradient,
     gelu-relu, last-position, last-nonpad, freeze-params
@@ -15,7 +16,7 @@
       python images/make_figs.py images last-nonpad     (이름을 준 그림만 다시 만듦)
 전체 흐름 그림(overview-flow)은 images/build_overview.py가 따로 만든다.
 """
-import math, os, sys
+import math, os, re, sys
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -41,9 +42,9 @@ plt.rcParams["axes.unicode_minus"] = False
 
 THEMES = {
     "light": dict(surface="#ffffff", ink="#191919", ink2="#666666", grid="#e7e7e7", axis="#c2c2c2",
-                  s1="#257de0", s2="#f47230", tint="#cce3fd", box="#f3f3f3", on_s1="#ffffff"),
+                  s1="#257de0", s2="#f04452", tint="#cce3fd", box="#f3f3f3", on_s1="#ffffff"),
     "dark": dict(surface="#0d1117", ink="#efefef", ink2="#9c9c9c", grid="#303030", axis="#474747",
-                 s1="#338ced", s2="#e76624", tint="#0e3d7e", box="#1c2128", on_s1="#ffffff"),
+                 s1="#338ced", s2="#f04452", tint="#0e3d7e", box="#1c2128", on_s1="#ffffff"),
 }
 
 
@@ -54,8 +55,35 @@ def canvas(T, w, h, xlim, ylim):
     return fig, ax
 
 
+def _title_text(text_fn, fig, px_per_unit, T, x, y, main):
+    """제목을 그린다. {중괄호}로 감싼 구절만 계열 1(파랑)으로 칠한다. 중괄호가 없으면 한 덩어리로 그린다.
+    text_fn은 ax.text 또는 fig.text, px_per_unit은 그 좌표 1단위가 몇 픽셀인지다."""
+    kw = dict(fontsize=15, fontweight="bold", va="top", ha="left")
+    if "{" not in main:
+        text_fn(x, y, main, color=T["ink"], **kw)
+        return
+    rend = fig.canvas.get_renderer()
+
+    def px(s):
+        tmp = text_fn(x, y, s, **kw); w = tmp.get_window_extent(rend).width; tmp.remove()
+        return w
+
+    done = ""
+    for i, seg in enumerate(re.split(r"[{}]", main)):      # 홀수 번째 조각이 강조 구절
+        if seg:
+            # 앞 조각의 너비만큼 옮겨 그린다. 끝 공백이 잘리지 않게 "|"를 붙여 재고 뺀다
+            off = (px(done + "|") - px("|")) / px_per_unit
+            text_fn(x + off, y, seg, color=T["s1"] if i % 2 else T["ink"], **kw)
+            done += seg
+
+
+def fig_title(fig, T, x, y, main):
+    _title_text(fig.text, fig, fig.bbox.width, T, x, y, main)
+
+
 def title(ax, T, x, y, main, sub=None):
-    ax.text(x, y, main, color=T["ink"], fontsize=15, fontweight="bold", va="top", ha="left")
+    x0, x1 = ax.get_xlim()
+    _title_text(ax.text, ax.figure, ax.bbox.width / abs(x1 - x0), T, x, y, main)
     if sub:
         # 제목 위에서 부제 위까지는 좌표 단위와 상관없이 0.31인치다. (1인치 = 2단위인 그림에서는 예전과 같은 0.62)
         # 예전에는 0.62단위로 고정이라, 1인치가 2.56단위인 위치 그림(where-dayN)에서 두 줄이 붙어 보였다.
@@ -84,7 +112,7 @@ def style_axes(ax, T):
 # ---------- 1. BPE 병합 과정 ----------
 def fig_bpe(T, path):
     fig, ax = canvas(T, 9, 4.9, (0, 18), (0, 9.8))
-    title(ax, T, 0.5, 9.4, 'BPE 병합: "aaabdaaabac"', "한 번 반복할 때마다 가장 자주 붙어 나온 쌍 하나를 새 token으로 합친다")
+    title(ax, T, 0.5, 9.4, '{BPE 병합}: "aaabdaaabac"', "한 번 반복할 때마다 가장 자주 붙어 나온 쌍 하나를 새 token으로 합친다")
     rows = [
         ("시작", ["a", "a", "a", "b", "d", "a", "a", "a", "b", "a", "c"], None, "byte 11개"),
         ("병합 1", ["aa", "a", "b", "d", "aa", "a", "b", "a", "c"], "aa", "260 = aa  ·  (a, a) 4회로 최다"),
@@ -124,7 +152,7 @@ def fig_bpe(T, path):
 # ---------- 2. 슬라이딩 윈도 ----------
 def fig_window(T, path):
     fig, ax = canvas(T, 9, 5.2, (0, 18), (0, 10.4))
-    title(ax, T, 0.5, 10.0, "input과 target은 한 칸 차이", "token IDs = [10, 11, 12, 13, 14], max_length = 3, stride = 1")
+    title(ax, T, 0.5, 10.0, "input과 target은 {한 칸 차이}", "token IDs = [10, 11, 12, 13, 14], max_length = 3, stride = 1")
     ids = [10, 11, 12, 13, 14]
     x0, w, step, h = 5.0, 1.5, 1.9, 0.9
     cx = lambda c: x0 + c * step
@@ -151,7 +179,7 @@ def fig_scaling(T, path):
     scaled = [0.129, 0.102, 0.365, 0.117, 0.287]
     raw = [0.0, 0.0, 0.873, 0.0, 0.127]
     fig = plt.figure(figsize=(9, 4.3), dpi=200, facecolor=T["surface"])
-    fig.text(0.04, 0.945, "sqrt(D)로 나누지 않으면 softmax가 한 칸으로 쏠린다", color=T["ink"], fontsize=15, fontweight="bold", va="top")
+    fig_title(fig, T, 0.04, 0.945, "sqrt(D)로 나누지 않으면 softmax가 {한 칸으로 쏠린다}")
     fig.text(0.04, 0.855, "D = 64, query 하나가 key 5개에 준 attention weight (노트북 Day 4 실험)", color=T["ink2"], fontsize=10.5, va="top")
     for i, (vals, name) in enumerate([(scaled, "score / sqrt(D) 후 softmax"), (raw, "나누지 않고 softmax")]):
         ax = fig.add_axes([0.11 + i * 0.47, 0.11, 0.38, 0.6]); ax.set_facecolor(T["surface"])
@@ -179,7 +207,7 @@ W_OFF = [[0.195, 0.249, 0.189, 0.214, 0.155], [0.174, 0.228, 0.224, 0.211, 0.164
 
 def fig_causal(T, path):
     fig = plt.figure(figsize=(9, 5.5), dpi=200, facecolor=T["surface"])
-    fig.text(0.04, 0.955, "causal mask를 켜면 미래 위치의 weight가 0이 된다", color=T["ink"], fontsize=15, fontweight="bold", va="top")
+    fig_title(fig, T, 0.04, 0.955, "causal mask를 켜면 미래 위치의 {weight가 0}이 된다")
     fig.text(0.04, 0.88, "MultiHeadAttention head 0의 attention weight (T = 5). 원의 넓이와 색 = weight, 각 행의 합 = 1", color=T["ink2"], fontsize=10.5, va="top")
     nonzero = [w for W in (W_ON, W_OFF) for row in W for w in row if w > 0]
     lo, hi = min(nonzero), max(nonzero)                 # 두 패널이 같은 색 기준을 쓴다
@@ -217,7 +245,7 @@ def fig_causal(T, path):
 # ---------- 5. attention arc: 위치 3이 참고하는 위치 ----------
 def fig_arcs(T, path):
     fig, ax = canvas(T, 9, 3.7, (0, 18), (0, 7.4))
-    title(ax, T, 0.5, 7.0, "위치 3은 0~3만 참고한다", "선의 굵기 = attention weight (causal_mask=True, head 0의 query 3 행)")
+    title(ax, T, 0.5, 7.0, "위치 3은 {0~3만} 참고한다", "선의 굵기 = attention weight (causal_mask=True, head 0의 query 3 행)")
     w, h, step, x0, y = 2.2, 1.0, 3.3, 1.4, 1.9
     cx = lambda c: x0 + c * step + w / 2
     weights = [0.228, 0.232, 0.277, 0.263, 0.0]
@@ -243,7 +271,7 @@ def fig_overfit(T, path):
     steps = [0, 50, 100, 150, 200]
     loss = [5.7183, 0.0134, 0.0063, 0.0041, 0.0030]
     fig = plt.figure(figsize=(9, 4.4), dpi=200, facecolor=T["surface"])
-    fig.text(0.04, 0.95, "tiny-batch overfit: 같은 batch를 반복하면 loss가 0에 가까워진다", color=T["ink"], fontsize=15, fontweight="bold", va="top")
+    fig_title(fig, T, 0.04, 0.95, "tiny-batch overfit: 같은 batch를 반복하면 {loss가 0에 가까워진다}")
     fig.text(0.04, 0.86, "batch 2 × 길이 8 하나를 200 step 반복 (AdamW, lr 3e-3). 50 step마다 기록한 값", color=T["ink2"], fontsize=10.5, va="top")
     ax = fig.add_axes([0.08, 0.14, 0.86, 0.6]); style_axes(ax, T)
     ax.axhline(math.log(300), color=T["axis"], lw=1)
@@ -263,7 +291,7 @@ def fig_smoke(T, path):
     tr = [5.750, 4.825, 4.483, 4.556]
     va = [5.802, 4.879, 4.498, 4.434]
     fig = plt.figure(figsize=(9, 4.4), dpi=200, facecolor=T["surface"])
-    fig.text(0.04, 0.95, "Smoke 1 epoch: ln 300 근처에서 출발해 함께 내려간다", color=T["ink"], fontsize=15, fontweight="bold", va="top")
+    fig_title(fig, T, 0.04, 0.95, "Smoke 1 epoch: ln 300 근처에서 출발해 {함께 내려간다}")
     fig.text(0.04, 0.86, "5천 자 · vocab 300 · context 32 · 파라미터 140,160개 · 67 step 중 20 step마다 평가", color=T["ink2"], fontsize=10.5, va="top")
     ax = fig.add_axes([0.08, 0.14, 0.78, 0.6]); style_axes(ax, T)
     ax.axhline(math.log(300), color=T["axis"], lw=1)
@@ -280,11 +308,57 @@ def fig_smoke(T, path):
     fig.savefig(path, facecolor=T["surface"]); plt.close(fig)
 
 
+# ---------- 7-2. Light backbone 감성 분류: loss와 정확도 ----------
+# 수치는 gpt-lab.ipynb(커밋 fdde738) 셀 50의 출력 그대로다. 단위가 달라서 y축을 겹치지 않고 그림을 둘로 나눴다.
+def fig_clf_light(T, path):
+    steps = list(range(0, 701, 50))
+    tr = [0.797, 0.725, 0.663, 0.652, 0.701, 0.625, 0.685, 0.661, 0.583, 0.657, 0.606, 0.576, 0.529, 0.490, 0.480]
+    va = [0.848, 0.722, 0.713, 0.685, 0.699, 0.696, 0.713, 0.699, 0.699, 0.731, 0.685, 0.708, 0.710, 0.695, 0.712]
+    epochs = [1, 2, 3]
+    tr_acc = [60.00, 62.50, 67.50]
+    va_acc = [53.75, 56.56, 56.25]
+    line = dict(lw=2, marker="o", mec=T["surface"], mew=2, solid_capstyle="round", solid_joinstyle="round", clip_on=False, zorder=5)
+    fig = plt.figure(figsize=(9, 4.6), dpi=200, facecolor=T["surface"])
+    fig_title(fig, T, 0.04, 0.955, "Light 감성 분류: {train만 좋아지고} validation은 찍는 수준 근처에 머문다")
+    fig.text(0.04, 0.868, "Light backbone · train 4,000개 / validation 800개 · 3 epoch · 평가 batch 5개(train 80개, validation 320개)로 잰 값", color=T["ink2"], fontsize=10.5, va="top")
+
+    # 왼쪽: 50 step마다 잰 loss
+    ax = fig.add_axes([0.07, 0.15, 0.50, 0.53]); style_axes(ax, T)
+    fig.text(0.07, 0.745, "loss (50 step마다)", color=T["ink"], fontsize=11, fontweight="bold", va="top")
+    ax.axhline(math.log(2), color=T["axis"], lw=1)
+    ax.text(750, 0.752, "ln 2 = 0.693 (찍는 수준)", color=T["ink2"], fontsize=10, ha="right", va="bottom")
+    ax.plot(steps, tr, color=T["s1"], ms=6.5, label="train", **line)
+    ax.plot(steps, va, color=T["s2"], ms=6.5, label="validation", **line)
+    ax.text(716, 0.480, "0.480", color=T["ink"], fontsize=10.5, va="center", fontweight="bold")
+    ax.text(716, 0.712, "0.712", color=T["ink"], fontsize=10.5, va="center", fontweight="bold")
+    ax.set_xlim(-15, 750); ax.set_ylim(0.44, 0.88)
+    ax.set_xticks([0, 250, 500, 750]); ax.set_xticklabels(["0", "250\n1 epoch", "500\n2 epoch", "750\n3 epoch"])
+    ax.set_yticks([0.5, 0.6, 0.8])      # 0.7 격자선은 ln 2 기준선(0.693)과 겹쳐 보여서 뺐다
+    ax.set_xlabel("step", color=T["ink2"], fontsize=10.5, labelpad=2)
+    leg = ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.03), ncol=2, frameon=False, fontsize=10.5, handlelength=1.6)
+    for t in leg.get_texts():
+        t.set_color(T["ink2"])
+
+    # 오른쪽: epoch가 끝날 때마다 잰 정확도
+    ax2 = fig.add_axes([0.715, 0.15, 0.185, 0.53]); style_axes(ax2, T)
+    fig.text(0.715, 0.745, "정확도 (epoch 끝마다)", color=T["ink"], fontsize=11, fontweight="bold", va="top")
+    ax2.axhline(50, color=T["axis"], lw=1)
+    ax2.text(3.12, 50, "50%\n(찍는 수준)", color=T["ink2"], fontsize=10, ha="left", va="center", linespacing=1.25)
+    ax2.plot(epochs, tr_acc, color=T["s1"], ms=8, **line)
+    ax2.plot(epochs, va_acc, color=T["s2"], ms=8, **line)
+    ax2.text(3.12, 67.50, "67.50%", color=T["ink"], fontsize=10.5, va="center", fontweight="bold")
+    ax2.text(3.12, 56.25, "56.25%", color=T["ink"], fontsize=10.5, va="center", fontweight="bold")
+    ax2.set_xlim(0.85, 3.05); ax2.set_ylim(44, 72)
+    ax2.set_xticks(epochs); ax2.set_yticks([50, 60, 70]); ax2.set_yticklabels(["50%", "60%", "70%"])
+    ax2.set_xlabel("epoch", color=T["ink2"], fontsize=10.5, labelpad=2)
+    fig.savefig(path, facecolor=T["surface"]); plt.close(fig)
+
+
 
 # ---------- 8. 한글이 byte를 거쳐 BPE token이 되는 과정 ----------
 def fig_hangul(T, path):
     fig, ax = canvas(T, 9, 4.9, (0, 18), (0, 9.8))
-    title(ax, T, 0.5, 9.4, '"한"은 token 하나로 합쳐지고 "글"은 byte 3개로 남는다',
+    title(ax, T, 0.5, 9.4, '"한"은 {token 하나로 합쳐지고} "글"은 byte 3개로 남는다',
           'Smoke vocabulary(5천 자, 어휘 300개, merge 40개)로 "한글"을 encode한 결과')
     x0, w, step, h = 3.6, 1.4, 1.65, 0.95
     cx = lambda c: x0 + c * step
@@ -320,7 +394,7 @@ def fig_maskfill(T, path):
     ninf = [0.731, 0.269, 0.0]
     labels = ["과거 token\n(score 2)", "과거 token\n(score 1)", "미래 token\n(가릴 칸)"]
     fig = plt.figure(figsize=(9, 3.9), dpi=200, facecolor=T["surface"])
-    fig.text(0.04, 0.94, "0으로 채우면 미래 token이 weight 9%를 받는다", color=T["ink"], fontsize=15, fontweight="bold", va="top")
+    fig_title(fig, T, 0.04, 0.94, "0으로 채우면 미래 token이 {weight 9%}를 받는다")
     fig.text(0.04, 0.84, "score 한 행 [2, 1, 미래]의 softmax.  exp(0) = 1 이지만 exp(-inf) = 0", color=T["ink2"], fontsize=10.5, va="top")
     for i, (vals, name) in enumerate([(zero, "미래 칸의 score를 0으로"), (ninf, "미래 칸의 score를 -inf로")]):
         ax = fig.add_axes([0.16 + i * 0.45, 0.1, 0.33, 0.56]); ax.set_facecolor(T["surface"])
@@ -342,7 +416,7 @@ def fig_maskfill(T, path):
 # ---------- 10. head 분리: 곧바로 view vs view 후 transpose ----------
 def fig_headsplit(T, path):
     fig, ax = canvas(T, 9, 5.2, (0, 18), (0, 10.4))
-    title(ax, T, 0.5, 10.0, "곧바로 view하면 한 head에 다른 token의 조각이 섞인다",
+    title(ax, T, 0.5, 10.0, "곧바로 view하면 한 head에 {다른 token의 조각이 섞인다}",
           "B = 1, T = 3, d_out = 4를 head 2개(D = 2)로 나눈다. 숫자의 십의 자리 = 온 token (0, 1, 2)")
     style = [(T["box"], T["axis"], T["ink"]), (T["tint"], T["tint"], T["ink"]), (T["s1"], T["s1"], T["on_s1"])]
     h = 0.85
@@ -390,7 +464,7 @@ def fig_shortcut(T, path):
     off = [0.0002, 0.0001, 0.0007, 0.0014, 0.0050]
     on = [0.2217, 0.2069, 0.3290, 0.2666, 1.3259]
     fig = plt.figure(figsize=(9, 4.6), dpi=200, facecolor=T["surface"])
-    fig.text(0.04, 0.95, "숏컷이 없으면 입력 쪽 층의 gradient가 0.0002까지 줄어든다", color=T["ink"], fontsize=15, fontweight="bold", va="top")
+    fig_title(fig, T, 0.04, 0.95, "숏컷이 없으면 입력 쪽 층의 gradient가 {0.0002까지 줄어든다}")
     fig.text(0.04, 0.865, "Linear + GELU 5층 신경망의 층별 weight gradient(평균 절댓값). 세로축은 로그 눈금", color=T["ink2"], fontsize=10.5, va="top")
     ax = fig.add_axes([0.09, 0.14, 0.72, 0.6]); style_axes(ax, T)
     ax.set_yscale("log")
@@ -416,7 +490,7 @@ def fig_gelu(T, path):
     gelu = lambda x: 0.5 * x * (1 + math.tanh(math.sqrt(2 / math.pi) * (x + 0.044715 * x ** 3)))   # src/model.py GELU와 같은 식
     xs = [i / 50 for i in range(-150, 101)]
     fig = plt.figure(figsize=(9, 4.5), dpi=200, facecolor=T["surface"])
-    fig.text(0.04, 0.95, "GELU는 0 근처에서 부드럽게 휘고, 음수에서도 값이 조금 남는다", color=T["ink"], fontsize=15, fontweight="bold", va="top")
+    fig_title(fig, T, 0.04, 0.95, "GELU는 0 근처에서 부드럽게 휘고, {음수에서도 값이 조금 남는다}")
     fig.text(0.04, 0.865, "src/model.py의 GELU(tanh 근사)와 ReLU.  x = -1에서 GELU = -0.159, ReLU = 0", color=T["ink2"], fontsize=10.5, va="top")
     ax = fig.add_axes([0.08, 0.14, 0.86, 0.6]); style_axes(ax, T)
     ax.axvline(0, color=T["axis"], lw=1); ax.axhline(0, color=T["axis"], lw=1)
@@ -439,7 +513,7 @@ def fig_gelu(T, path):
 # ---------- 13. 학습은 모든 위치, 생성은 마지막 위치 ----------
 def fig_lastpos(T, path):
     fig, ax = canvas(T, 9, 5.5, (0, 18), (0, 11.0))
-    title(ax, T, 0.5, 10.6, "생성할 때는 마지막 위치의 logits만 쓴다",
+    title(ax, T, 0.5, 10.6, "생성할 때는 {마지막 위치의 logits만} 쓴다",
           'prompt "이 영화는" = Smoke token 4개. 위치마다 "그 위치 다음 token"의 점수 300개(logits)가 나온다')
     x0, w, step, h = 4.3, 2.9, 3.3, 1.0
     cx = lambda c: x0 + c * step
@@ -479,7 +553,7 @@ def fig_lastpos(T, path):
 # ---------- 14. Day 8: 마지막 non-pad 위치 ----------
 def fig_lastnonpad(T, path):
     fig, ax = canvas(T, 9, 4.3, (0, 18), (0, 8.6))
-    title(ax, T, 0.5, 8.2, "분류는 문장마다 마지막 non-pad 위치의 logits를 쓴다",
+    title(ax, T, 0.5, 8.2, "분류는 문장마다 {마지막 non-pad 위치}의 logits를 쓴다",
           "길이 8로 맞춘 리뷰 3개 (0 = 오른쪽에 붙인 pad).  non-pad 개수 − 1 = 마지막 유효 위치")
     rows = [("샘플 0", [268, 260, 295, 272, 0, 0, 0, 0], 3, "4개 → 위치 3"),
             ("샘플 1", [15, 42, 0, 0, 0, 0, 0, 0], 1, "2개 → 위치 1"),
@@ -516,7 +590,7 @@ def fig_freeze(T, path):
     parts = [("tok_emb", 19200, False), ("pos_emb", 2048, False), ("블록 1", 49792, False),
              ("블록 2 (마지막)", 49792, True), ("final_norm", 128, True), ("out_head (새로 만듦)", 130, True)]
     fig = plt.figure(figsize=(9, 4.4), dpi=200, facecolor=T["surface"])
-    fig.text(0.04, 0.95, "Smoke 분류 모델은 가중치의 41.3%만 학습한다", color=T["ink"], fontsize=15, fontweight="bold", va="top")
+    fig_title(fig, T, 0.04, 0.95, "Smoke 분류 모델은 가중치의 {41.3%만} 학습한다")
     fig.text(0.04, 0.86, "prepare_for_classification 뒤의 부분별 parameter 수.  전체 121,090개 중 50,050개가 학습 가능", color=T["ink2"], fontsize=10.5, va="top")
     ax = fig.add_axes([0.24, 0.16, 0.6, 0.56]); ax.set_facecolor(T["surface"])
     ax.set_xlim(0, 56000); ax.set_ylim(len(parts) - 0.4, -0.6)
@@ -541,7 +615,7 @@ def fig_nomask(T, path):
     cats = ["학습 loss\n(400번째 step)", "처음 보는 데이터의 loss\n(모든 위치로 계산)", "생성 조건의 loss\n(앞 16개 → 다음 1개)"]
     on, off = [5.333, 5.953, 5.958], [0.204, 0.219, 9.268]
     fig = plt.figure(figsize=(9, 4.7), dpi=200, facecolor=T["surface"])
-    fig.text(0.04, 0.955, "mask를 끄면 loss는 낮아지지만 생성 조건에서는 무너진다", color=T["ink"], fontsize=15, fontweight="bold", va="top")
+    fig_title(fig, T, 0.04, 0.955, "mask를 끄면 loss는 낮아지지만 {생성 조건에서는 무너진다}")
     fig.text(0.04, 0.87, "예측할 수 없는 무작위 token으로 Smoke 모델을 400 step 학습.  mask가 없으면 옆 칸의 정답을 베낀다", color=T["ink2"], fontsize=10.5, va="top")
     ax = fig.add_axes([0.07, 0.2, 0.88, 0.5]); style_axes(ax, T)
     ax.set_xlim(-0.6, 3.15); ax.set_ylim(0, 10.5); ax.set_yticks([0, 2, 4, 6, 8, 10])
@@ -565,15 +639,15 @@ def fig_nomask(T, path):
 # ---------- 17. Day별 위치 (GPT 모델 구조에서 이번 Day가 구현한 곳) ----------
 # 수치 없음. 상자 이름은 src/model.py, src/attention.py의 모듈 이름을 따랐다.
 WHERE = {
-    2: ("Day 2는 텍스트를 token ID로 바꾸는 토큰화를 구현했다", {"tok": "on"}),
-    3: ("Day 3은 token ID로 입력·정답 쌍을 만드는 부분을 구현했다", {"data": "on", "emb": "tint"}),
-    4: ("Day 4는 어텐션 계산(head 하나)을 구현했다", {"calc": "on", "blk": "tint"}),
-    5: ("Day 5는 마스크드 멀티 헤드 어텐션을 구현했다", {"att": "on", "calc": "tint", "blk": "tint"}),
-    6: ("Day 6은 층 정규화, 피드 포워드, 숏컷으로 블록을 조립했다",
+    2: ("Day 2는 텍스트를 token ID로 바꾸는 {토큰화}를 구현했다", {"tok": "on"}),
+    3: ("Day 3은 token ID로 {입력·정답 쌍을 만드는 부분}을 구현했다", {"data": "on", "emb": "tint"}),
+    4: ("Day 4는 {어텐션 계산(head 하나)}을 구현했다", {"calc": "on", "blk": "tint"}),
+    5: ("Day 5는 {마스크드 멀티 헤드 어텐션}을 구현했다", {"att": "on", "calc": "tint", "blk": "tint"}),
+    6: ("Day 6은 {층 정규화, 피드 포워드, 숏컷}으로 블록을 조립했다",
         {"blk": "on", "n1": "on", "n2": "on", "ff": "on", "add1": "on", "add2": "on"}),
-    7: ("Day 7은 부품을 이어 logits를 만들고 loss와 생성에 썼다",
+    7: ("Day 7은 부품을 이어 {logits를 만들고 loss와 생성}에 썼다",
         {"emb": "on", "fnorm": "on", "head": "on", "use": "on", "blk": "tint"}),
-    8: ("Day 8은 출력 층을 분류용으로 바꿨다", {"head": "on", "blk": "tint", "fnorm": "tint"}),
+    8: ("Day 8은 {출력 층을 분류용으로} 바꿨다", {"head": "on", "blk": "tint", "fnorm": "tint"}),
 }
 
 
@@ -664,7 +738,7 @@ FIGS = {"bpe-merge": fig_bpe, "hangul-bytes": fig_hangul, "next-token-window": f
         "attention-arcs": fig_arcs, "head-split": fig_headsplit, "shortcut-gradient": fig_shortcut,
         "gelu-relu": fig_gelu, "last-position": fig_lastpos, "tiny-batch-overfit": fig_overfit,
         "smoke-loss": fig_smoke, "last-nonpad": fig_lastnonpad, "freeze-params": fig_freeze,
-        "nomask-loss": fig_nomask}
+        "nomask-loss": fig_nomask, "clf-light-loss": fig_clf_light}
 FIGS.update({f"where-day{d}": make_where(d) for d in WHERE})
 
 
@@ -716,7 +790,7 @@ def fig_test4(T, path):
     SCORE = [[1, 0, 1], [0, 1, 1], [1, 1, 2]]
     WEIGHT = [[0.401, 0.198, 0.401], [0.198, 0.401, 0.401], [0.248, 0.248, 0.503]]     # E11, 내 코드 = 기대값
     fig, ax = canvas(T, 9, 4.3, (0, 18), (0.6, 9.2))
-    title(ax, T, 0.5, 8.8, "손으로 계산한 weight와 내 코드의 weight가 같다",
+    title(ax, T, 0.5, 8.8, "손으로 계산한 weight와 내 코드의 {weight가 같다}",
           "test_matches_hand_calculation.  T = 3, D = 2, query = key = value = x")
     cw, ch, sx, sy = 1.3, 0.95, 1.42, 1.15
     ytop = 5.6
@@ -765,7 +839,7 @@ def fig_test4(T, path):
 
 def fig_test3(T, path):
     fig, ax = canvas(T, 9, 4.8, (0, 18), (0.4, 10.0))
-    title(ax, T, 0.5, 9.6, "token 33개에서 샘플은 정확히 4개가 나온다",
+    title(ax, T, 0.5, 9.6, "token 33개에서 샘플은 {정확히 4개}가 나온다",
           "test_number_of_samples.  token ID 0~32, max_length = 8, stride = 8")
     x0, st = 0.75, 0.5
     ax.text(x0, 8.05, "token ID", color=T["ink2"], fontsize=9.5, va="center")
@@ -789,7 +863,7 @@ def fig_test5(T, path):
     ON = [0, 0, 0, 0, 0, 0.208, 0.224, 0.293]                                  # E13, causal mask 켬
     OFF = [0.236, 0.245, 0.256, 0.268, 0.305, 0.348, 0.225, 0.293]             # E13, causal mask 끔
     fig, ax = canvas(T, 9, 4.6, (0, 18), (0.4, 9.6))
-    title(ax, T, 0.5, 9.2, "미래 token을 바꿔도 과거 위치의 출력은 그대로다",
+    title(ax, T, 0.5, 9.2, "미래 token을 바꿔도 {과거 위치의 출력은 그대로다}",
           "test_changing_future_does_not_change_past.  T = 8, 위치 5~7의 입력만 다른 값으로 바꿈")
     x0, st, w, h = 4.7, 1.62, 1.46, 0.9
     for c in range(8):
@@ -827,7 +901,7 @@ def fig_test5(T, path):
 def fig_test6(T, path):
     XIN = [-0.712, 0.977, -0.771, 1.351]                                       # E14, x[0, 0, :4] = 블록 출력[0, 0, :4]
     fig, ax = canvas(T, 9, 4.7, (0, 18), (0.4, 9.8))
-    title(ax, T, 0.5, 9.4, "sublayer 출력이 0이면 블록 출력은 입력과 같다",
+    title(ax, T, 0.5, 9.4, "sublayer 출력이 0이면 {블록 출력은 입력과 같다}",
           "test_shortcut_keeps_input_when_sublayers_output_zero.  att.out_proj와 ff의 마지막 Linear를 0으로 만듦")
     ym, h = 6.1, 1.15
 
@@ -873,7 +947,7 @@ def fig_test6(T, path):
 def fig_test7(T, path):
     ALIGNED, SHUFFLED, LNV = 3.947, 5.317, 5.298                               # E15
     fig, ax = canvas(T, 9, 4.1, (0, 18), (0.4, 8.6))
-    title(ax, T, 0.5, 8.2, "정답의 위치를 맞추면 loss가 더 작다",
+    title(ax, T, 0.5, 8.2, "정답의 위치를 맞추면 {loss가 더 작다}",
           "test_target_position_alignment.  logits (3, 8, 200),  정답 = 각 위치 logits의 argmax")
     bx, sc, h = 6.3, 1.85, 0.95
     rows = [(5.0, "위치를 맞춘 정답", "logits[b, t]와 정답[b, t]를 짝지음", ALIGNED, T["s1"]),
@@ -896,7 +970,7 @@ def fig_test8(T, path):
     rows = [("pad 3개", [5, 6, 7, 0, 0, 0], "[-0.0482, -0.0922]", "[-0.2593, 0.5525]"),         # E16
             ("pad 5개", [5, 6, 7, 0, 0, 0, 0, 0], "[-0.0482, -0.0922]", "[0.0177, 0.1752]")]
     fig, ax = canvas(T, 9, 4.7, (0, 18), (0.4, 9.8))
-    title(ax, T, 0.5, 9.4, "pad 개수가 달라도 같은 문장은 같은 logits를 낸다",
+    title(ax, T, 0.5, 9.4, "pad 개수가 달라도 같은 문장은 {같은 logits}를 낸다",
           "test_uses_last_non_pad_position.  token 5, 6, 7 뒤에 pad(0)를 3개, 5개 붙인 두 입력")
     x0, st, w, h = 2.5, 1.04, 0.92, 0.9
     c1, c2 = 11.35, 14.6
