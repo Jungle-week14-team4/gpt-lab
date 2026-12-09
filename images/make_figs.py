@@ -1,10 +1,12 @@
-"""gpt-lab REPORT.md·PRESENTATION.md용 그림 생성 (Day 2~8, 31종 × 라이트·다크).
+"""gpt-lab REPORT.md·PRESENTATION.md용 그림 생성 (Day 2~8, 32종 × 라이트·다크).
 
 수치 출처
   - gpt-lab.ipynb(커밋 f30406f)의 셀 출력: bpe-merge, hangul-bytes, sqrt-d-scaling, causal-mask-weights,
     attention-arcs, tiny-batch-overfit, smoke-loss
   - gpt-lab.ipynb(커밋 fdde738) 셀 50의 출력: clf-light-loss
+  - gpt-lab.ipynb(커밋 fdde738) 셀 40, 49, 52의 출력: scale-loss
   - 과제 문서 예시 [10, 11, 12, 13, 14]: next-token-window
+  - images/experiments.py의 출력 E17(노트북 셀 21과 같은 코드로 다시 계산한 score): sqrt-d-scaling의 score 행
   - images/experiments.py의 출력(src/ 코드로 다시 계산): mask-fill, head-split, shortcut-gradient,
     gelu-relu, last-position, last-nonpad, freeze-params
   - images/experiment_nomask.py의 출력: nomask-loss
@@ -176,25 +178,45 @@ def fig_window(T, path):
 
 # ---------- 3. sqrt(D) scaling ----------
 def fig_scaling(T, path):
-    scaled = [0.129, 0.102, 0.365, 0.117, 0.287]
-    raw = [0.0, 0.0, 0.873, 0.0, 0.127]
-    fig = plt.figure(figsize=(9, 4.3), dpi=200, facecolor=T["surface"])
-    fig_title(fig, T, 0.04, 0.945, "sqrt(D)로 나누지 않으면 softmax가 {한 칸으로 쏠린다}")
-    fig.text(0.04, 0.855, "D = 64, query 하나가 key 5개에 준 attention weight (노트북 Day 4 실험)", color=T["ink2"], fontsize=10.5, va="top")
-    for i, (vals, name) in enumerate([(scaled, "score / sqrt(D) 후 softmax"), (raw, "나누지 않고 softmax")]):
-        ax = fig.add_axes([0.11 + i * 0.47, 0.11, 0.38, 0.6]); ax.set_facecolor(T["surface"])
-        ax.set_xlim(0, 1.0); ax.set_ylim(4.6, -0.6)
-        for s in ("top", "right", "bottom"):
-            ax.spines[s].set_visible(False)
-        ax.spines["left"].set_color(T["axis"])
-        ax.set_xticks([]); ax.set_yticks(range(5)); ax.set_yticklabels([f"key {k}" for k in range(5)])
-        ax.tick_params(colors=T["ink2"], length=0, labelsize=10.5)
-        for k, v in enumerate(vals):
-            if v > 0:
-                ax.add_patch(FancyBboxPatch((0, k - 0.22), v, 0.44, boxstyle="round,pad=0,rounding_size=0.018", fc=T["s1"], ec="none", mutation_aspect=8))
-                ax.add_patch(Rectangle((0, k - 0.22), min(v, 0.03), 0.44, fc=T["s1"], ec="none"))
-            ax.text(v + 0.025, k, f"{v:.3f}", color=T["ink"], fontsize=10.5, va="center")
-        ax.set_title(name, color=T["ink"], fontsize=11.5, loc="left", pad=8, fontweight="bold")
+    # softmax에 넣는 score 한 행 → weight 한 행을 칸으로 그린다 (mask-fill, causal-mask-weights 그림과 같은 모양).
+    # weight는 노트북 셀 21의 출력, score는 같은 코드(seed 0)로 다시 계산한 값(images/experiments.py E17)이다.
+    raw = [-4.508, -6.386, 3.819, -5.284, 1.889]
+    scaled = [-0.564, -0.798, 0.477, -0.661, 0.236]
+    panels = [("score를 sqrt(D) = 8로 나눈 뒤 softmax", scaled, [0.129, 0.102, 0.365, 0.117, 0.287],
+               "가장 큰 값과 작은 값의 차이가 1.28이라 weight가 다섯 칸에 퍼진다"),
+              ("나누지 않고 softmax", raw, [0.0, 0.0, 0.873, 0.0, 0.127],
+               "차이가 10.2로 커서 key 2 한 칸이 weight 0.873을 가져간다")]
+    nonzero = [w for _, _, ws, _ in panels for w in ws if w > 0]
+    lo, hi = min(nonzero), max(nonzero)                 # 두 패널이 같은 색 기준을 쓴다
+    fig, ax = canvas(T, 9, 4.7, (0, 18), (0, 9.4))
+    title(ax, T, 0.5, 9.0, "sqrt(D)로 나누지 않으면 softmax가 {한 칸으로 쏠린다}",
+          "D = 64, query 하나와 key 5개의 score 한 행 (노트북 Day 4 실험). 원의 넓이와 색 = weight, 각 행의 합 = 1")
+    cw, gap = 1.3, 0.12                                 # 칸 너비, 칸 사이
+    ys, hs = 5.05, 1.1                                  # score 행의 아래쪽 y, 높이
+    yw, hw = 1.75, 1.9                                  # weight 행의 아래쪽 y, 높이
+    ax.text(0.5, ys + hs / 2, "score", color=T["ink"], fontsize=11.5, fontweight="bold", va="center")
+    ax.text(0.5, yw + hw / 2, "weight", color=T["ink"], fontsize=11.5, fontweight="bold", va="center")
+    for k, (name, scores, ws, note) in enumerate(panels):
+        x0 = 2.2 + k * 8.25
+        cx = lambda j: x0 + j * (cw + gap) + cw / 2
+        ax.text(x0, 7.35, name, color=T["ink"], fontsize=11.5, fontweight="bold", va="center")
+        top = max(ws)
+        for j in range(5):
+            ax.text(cx(j), 6.5, f"key {j}", color=T["ink2"], fontsize=10, ha="center", va="center")
+            box(ax, cx(j) - cw / 2, ys, cw, hs, T["box"], T["axis"], f"{scores[j]:.2f}", T["ink"], 11.5)
+            # weight 칸: 한 칸이 절반 넘게 가져가면(쏠림) 계열 2 테두리
+            w = ws[j]
+            skew = w == top and w > 0.5
+            box(ax, cx(j) - cw / 2, yw, cw, hw, T["surface"], T["s2"] if skew else T["axis"], lw=2 if skew else 1.2)
+            if w > 0:
+                ax.add_patch(Circle((cx(j), yw + hw * 0.6), 0.56 * math.sqrt(w), fc=ramp(T, (w - lo) / (hi - lo)), ec="none"))
+            ax.text(cx(j), yw + 0.33, f"{w:.3f}", color=T["ink"] if w > 0 else T["ink2"], fontsize=10,
+                    ha="center", va="center", fontweight="bold" if skew else "normal")
+        # score 행에서 weight 행으로
+        ax.annotate("", xy=(cx(2), yw + hw + 0.12), xytext=(cx(2), ys - 0.12),
+                    arrowprops=dict(arrowstyle="-|>", color=T["ink2"], lw=1.2, shrinkA=0, shrinkB=0, mutation_scale=12))
+        ax.text(cx(2) + 0.3, (ys + yw + hw) / 2, "softmax", color=T["ink2"], fontsize=10, va="center")
+        ax.text(x0, 1.05, note, color=T["ink2"], fontsize=10, va="center")
     fig.savefig(path, facecolor=T["surface"]); plt.close(fig)
 
 
@@ -355,6 +377,49 @@ def fig_clf_light(T, path):
 
 
 
+# ---------- 7-3. 규모별 사전 학습 loss (Smoke · Light · Basic) ----------
+# 수치는 gpt-lab.ipynb(커밋 fdde738) 셀 40, 49, 52의 출력 그대로다.
+# vocabulary 크기가 달라 loss 값을 한 축에 겹칠 수 없어서 칸을 나눴다. 세로 폭은 세 칸 모두 2.0이라 기울기는 비교할 수 있다.
+def fig_scale_loss(T, path):
+    panels = [
+        dict(name="Smoke (1 epoch)", info="vocab 300 · 67 step", V=300, ylim=(4.2, 6.2), xticks=[0, 20, 40, 60],
+             steps=[0, 20, 40, 60], tr=[5.750, 4.825, 4.483, 4.556], va=[5.802, 4.879, 4.498, 4.434]),
+        dict(name="Light (5 epoch)", info="vocab 1000 · 800 step", V=1000, ylim=(5.3, 7.3), xticks=[0, 200, 400, 600],
+             steps=[0, 100, 200, 300, 400, 500, 600, 700],
+             tr=[7.058, 6.249, 6.236, 6.199, 6.064, 5.858, 5.687, 5.440],
+             va=[7.064, 6.307, 6.284, 6.239, 6.155, 5.996, 5.825, 5.633]),
+        dict(name="Basic (2 epoch)", info="vocab 3000 · 784 step", V=3000, ylim=(6.5, 8.5), xticks=[0, 200, 400, 600],
+             steps=[0, 200, 400, 600], tr=[8.156, 7.290, 7.220, 6.759], va=[8.162, 7.303, 7.235, 6.805]),
+    ]
+    line = dict(lw=2, marker="o", ms=6.5, mec=T["surface"], mew=2, solid_capstyle="round", solid_joinstyle="round", clip_on=False, zorder=5)
+    fig = plt.figure(figsize=(9, 4.9), dpi=200, facecolor=T["surface"])
+    fig_title(fig, T, 0.04, 0.957, "Smoke · Light · Basic 모두 ln(V) 근처에서 출발해 {함께 내려간다}")
+    fig.text(0.04, 0.875, "회색 선 = 아무것도 모르는 모델의 loss ln(V) · 숫자 = 마지막 validation loss가 그 선보다 낮은 정도 · 세로 폭은 세 칸 모두 2.0",
+             color=T["ink2"], fontsize=10.5, va="top")
+    for k, P in enumerate(panels):
+        x0 = 0.06 + 0.325 * k
+        ax = fig.add_axes([x0, 0.13, 0.26, 0.515]); style_axes(ax, T)
+        fig.text(x0, 0.755, P["name"], color=T["ink"], fontsize=11, fontweight="bold", va="top")
+        fig.text(x0, 0.703, P["info"], color=T["ink2"], fontsize=10, va="top")
+        base = math.log(P["V"]); xe = P["steps"][-1]; pad = xe * 0.05
+        ax.axhline(base, color=T["axis"], lw=1)
+        ax.text(xe + pad, base + 0.05, f"ln {P['V']} = {base:.3f}", color=T["ink2"], fontsize=10, ha="right", va="bottom")
+        # 기준선에서 마지막 validation loss까지 내려온 폭
+        ax.plot([xe, xe], [P["va"][-1], base], color=T["axis"], lw=1, zorder=2)
+        ax.text(xe - pad * 0.9, (base + P["va"][-1]) / 2, f"\u2212{base - P['va'][-1]:.2f}", color=T["ink"], fontsize=11.5,
+                fontweight="bold", ha="right", va="center")
+        ax.plot(P["steps"], P["tr"], color=T["s1"], label="train", **line)
+        ax.plot(P["steps"], P["va"], color=T["s2"], label="validation", **line)
+        ax.set_xlim(-pad, xe + pad); ax.set_ylim(*P["ylim"])
+        ax.set_xticks(P["xticks"]); ax.set_yticks([P["ylim"][0] + 0.3 + 0.5 * i for i in range(4)])
+        ax.set_xlabel("step", color=T["ink2"], fontsize=10.5, labelpad=2)
+        if k == 0:
+            leg = ax.legend(loc="lower left", bbox_to_anchor=(0.0, 0.0), frameon=False, fontsize=10.5, handlelength=1.6, labelspacing=0.35)
+            for tx in leg.get_texts():
+                tx.set_color(T["ink2"])
+    fig.savefig(path, facecolor=T["surface"]); plt.close(fig)
+
+
 # ---------- 8. 한글이 byte를 거쳐 BPE token이 되는 과정 ----------
 def fig_hangul(T, path):
     fig, ax = canvas(T, 9, 4.9, (0, 18), (0, 9.8))
@@ -390,26 +455,43 @@ def fig_hangul(T, path):
 
 # ---------- 9. mask를 0으로 채울 때와 -inf로 채울 때 ----------
 def fig_maskfill(T, path):
-    zero = [0.665, 0.245, 0.090]
-    ninf = [0.731, 0.269, 0.0]
-    labels = ["과거 token\n(score 2)", "과거 token\n(score 1)", "미래 token\n(가릴 칸)"]
-    fig = plt.figure(figsize=(9, 3.9), dpi=200, facecolor=T["surface"])
-    fig_title(fig, T, 0.04, 0.94, "0으로 채우면 미래 token이 {weight 9%}를 받는다")
-    fig.text(0.04, 0.84, "score 한 행 [2, 1, 미래]의 softmax.  exp(0) = 1 이지만 exp(-inf) = 0", color=T["ink2"], fontsize=10.5, va="top")
-    for i, (vals, name) in enumerate([(zero, "미래 칸의 score를 0으로"), (ninf, "미래 칸의 score를 -inf로")]):
-        ax = fig.add_axes([0.16 + i * 0.45, 0.1, 0.33, 0.56]); ax.set_facecolor(T["surface"])
-        ax.set_xlim(0, 1.0); ax.set_ylim(2.6, -0.6)
-        for s in ("top", "right", "bottom"):
-            ax.spines[s].set_visible(False)
-        ax.spines["left"].set_color(T["axis"])
-        ax.set_xticks([]); ax.set_yticks(range(3)); ax.set_yticklabels(labels if i == 0 else ["", "", ""], linespacing=1.4)
-        ax.tick_params(colors=T["ink2"], length=0, labelsize=10)
-        for k, v in enumerate(vals):
-            if v > 0:
-                ax.add_patch(FancyBboxPatch((0, k - 0.2), v, 0.4, boxstyle="round,pad=0,rounding_size=0.018", fc=T["s1"], ec="none", mutation_aspect=8))
-                ax.add_patch(Rectangle((0, k - 0.2), min(v, 0.03), 0.4, fc=T["s1"], ec="none"))
-            ax.text(v + 0.025, k, f"{v:.3f}" if v > 0 else "0", color=T["ink"], fontsize=10.5, va="center")
-        ax.set_title(name, color=T["ink"], fontsize=11.5, loc="left", pad=8, fontweight="bold")
+    # score 한 행 → softmax → weight 한 행을 칸으로 그린다 (causal-mask-weights 그림의 한 행과 같은 모양).
+    panels = [("미래 칸의 score를 0으로", ["2", "1", "0"], [0.665, 0.245, 0.090], "exp(0) = 1이라 미래 token도 weight를 받는다"),
+              ("미래 칸의 score를 -inf로", ["2", "1", "-inf"], [0.731, 0.269, 0.0], "exp(-inf) = 0이라 미래 token의 weight는 0이다")]
+    cols = ["과거", "과거", "미래 (채운 칸)"]
+    nonzero = [w for _, _, ws, _ in panels for w in ws if w > 0]
+    lo, hi = min(nonzero), max(nonzero)                 # 두 패널이 같은 색 기준을 쓴다
+    fig, ax = canvas(T, 9, 4.7, (0, 18), (0, 9.4))
+    title(ax, T, 0.5, 9.0, "0으로 채우면 미래 token이 {weight 9%}를 받는다",
+          "score 한 행 [2, 1, 미래]에 softmax를 한 결과. 원의 넓이와 색 = weight, 각 행의 합 = 1")
+    cw, gap = 1.9, 0.15                                 # 칸 너비, 칸 사이
+    ys, hs = 5.05, 1.1                                  # score 행의 아래쪽 y, 높이
+    yw, hw = 1.75, 1.9                                  # weight 행의 아래쪽 y, 높이
+    ax.text(0.5, ys + hs / 2, "score", color=T["ink"], fontsize=11.5, fontweight="bold", va="center")
+    ax.text(0.5, yw + hw / 2, "weight", color=T["ink"], fontsize=11.5, fontweight="bold", va="center")
+    for k, (name, scores, ws, note) in enumerate(panels):
+        x0 = 2.7 + k * 7.9
+        cx = lambda j: x0 + j * (cw + gap) + cw / 2
+        ax.text(x0, 7.35, name, color=T["ink"], fontsize=11.5, fontweight="bold", va="center")
+        for j in range(3):
+            future = j == 2
+            ax.text(cx(j), 6.5, cols[j], color=T["ink2"], fontsize=10, ha="center", va="center")
+            # score 칸: 채운 칸만 옅은 파랑
+            box(ax, cx(j) - cw / 2, ys, cw, hs, T["tint"] if future else T["box"], T["s1"] if future else T["axis"],
+                scores[j], T["ink"], 13, lw=1.6 if future else 1.2, bold=future)
+            # weight 칸: 0이면 가려진 칸(회색), 미래 token이 weight를 받았으면 계열 2 테두리
+            w = ws[j]
+            leak = future and w > 0
+            box(ax, cx(j) - cw / 2, yw, cw, hw, T["grid"] if w == 0 else T["surface"], T["s2"] if leak else T["axis"], lw=2 if leak else 1.2)
+            if w > 0:
+                ax.add_patch(Circle((cx(j), yw + hw * 0.6), 0.68 * math.sqrt(w), fc=ramp(T, (w - lo) / (hi - lo)), ec="none"))
+            ax.text(cx(j), yw + 0.33, f"{w:.3f}" if w > 0 else "0", color=T["ink"] if w > 0 else T["ink2"], fontsize=10.5,
+                    ha="center", va="center", fontweight="bold" if leak else "normal")
+        # score 행에서 weight 행으로
+        ax.annotate("", xy=(cx(1), yw + hw + 0.12), xytext=(cx(1), ys - 0.12),
+                    arrowprops=dict(arrowstyle="-|>", color=T["ink2"], lw=1.2, shrinkA=0, shrinkB=0, mutation_scale=12))
+        ax.text(cx(1) + 0.3, (ys + yw + hw) / 2, "softmax", color=T["ink2"], fontsize=10, va="center")
+        ax.text(x0, 1.05, note, color=T["ink2"], fontsize=10, va="center")
     fig.savefig(path, facecolor=T["surface"]); plt.close(fig)
 
 
@@ -738,7 +820,7 @@ FIGS = {"bpe-merge": fig_bpe, "hangul-bytes": fig_hangul, "next-token-window": f
         "attention-arcs": fig_arcs, "head-split": fig_headsplit, "shortcut-gradient": fig_shortcut,
         "gelu-relu": fig_gelu, "last-position": fig_lastpos, "tiny-batch-overfit": fig_overfit,
         "smoke-loss": fig_smoke, "last-nonpad": fig_lastnonpad, "freeze-params": fig_freeze,
-        "nomask-loss": fig_nomask, "clf-light-loss": fig_clf_light}
+        "nomask-loss": fig_nomask, "clf-light-loss": fig_clf_light, "scale-loss": fig_scale_loss}
 FIGS.update({f"where-day{d}": make_where(d) for d in WHERE})
 
 

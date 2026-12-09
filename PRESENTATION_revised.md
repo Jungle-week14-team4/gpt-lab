@@ -50,6 +50,7 @@ flowchart LR
     C --> D["테스트"]
     D --> E["탑-다운 복습"]
     E --> F["보고서 반영"]
+    classDef default fill:transparent,stroke:#257de0,stroke-width:1.5px
 ```
 
 탑-다운 복습은 Day의 핵심 질문에 내 말로 먼저 답하고, 꼬리 질문과 작은 실험으로 틀린 부분을 고친 뒤 한 문단으로 정리하는 방식이다.
@@ -302,6 +303,7 @@ flowchart LR
     SC --> W["softmax(dim=-1)<br/>weight (B, T, T)"]
     W --> C["weight @ V<br/>context_vec<br/>(B, T, D)"]
     V["values<br/>(B, T, D)"] --> C
+    classDef default fill:transparent,stroke:#257de0,stroke-width:1.5px
 ```
 
 <sub>dropout은 그림에서 생략했다.</sub>
@@ -618,6 +620,7 @@ flowchart LR
     EMB --> BLK["context_vec<br/>trf_blocks 2개<br/>(2, 8, 64)"]
     BLK --> FN["final_norm<br/>(2, 8, 64)"]
     FN --> LG["logits<br/>out_head<br/>(2, 8, 300)"]
+    classDef default fill:transparent,stroke:#257de0,stroke-width:1.5px
 ```
 
 <sub>shape는 셀 37의 출력이다. parameter는 140,160개다.</sub>
@@ -913,6 +916,11 @@ batch 하나를 반복해 외우게 했다(셀 39). step 0, 50, 100, 150에서 5
 | Light | 1000 | 64 | 660,224 | 800 (160 × 5) | 5 epoch 끝까지 | 7.058 → 5.440 | 7.064 → 5.633 |
 | Basic | 3000 | 128 | 2,954,112 | 784 (392 × 2) | 2 epoch 끝까지 | 8.156 → 6.759 | 8.162 → 6.805 |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/scale-loss-dark.png">
+  <img src="images/scale-loss-light.png" alt="Smoke, Light, Basic의 사전 학습 loss를 세 칸으로 나란히 그린 그림. 세 규모 모두 train과 validation loss가 기준선 ln(V) 근처에서 출발해 함께 내려간다. 마지막 validation loss는 기준선보다 Smoke 1.27(5.704 → 4.434), Light 1.27(6.908 → 5.633), Basic 1.20(8.006 → 6.805) 낮다" width="100%">
+</picture>
+
 <details>
 <summary>실행 환경과 조건</summary>
 
@@ -931,11 +939,6 @@ batch 하나를 반복해 외우게 했다(셀 39). step 0, 50, 100, 150에서 5
 <br/>
 
 ### Smoke (1 epoch) (셀 40)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/smoke-loss-dark.png">
-  <img src="images/smoke-loss-light.png" alt="Smoke 1 epoch의 loss. train은 step 0에서 5.750, step 60에서 4.556. validation은 5.802에서 4.434. 기준선 ln 300 = 5.704" width="100%">
-</picture>
 
 <details>
 <summary>step별 loss</summary>
@@ -1003,7 +1006,7 @@ step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 떨어져
 
 - `ln(3000)` = 8.006 근처에서 출발해 두 loss가 함께 내려갔다. train과 validation의 차이가 0.05 안쪽이라 과대적합은 보이지 않는다.
 
-- vocabulary 크기가 달라 loss 값을 규모끼리 그대로 비교할 수는 없다. 그래서 출발 기준값 `ln(V)`에서 얼마나 내려왔는지로 보면, validation loss 기준으로 Smoke는 1.27(5.704 → 4.434), Light는 1.28(6.908 → 5.633), Basic은 1.20(8.006 → 6.805) 내려왔다.
+- vocabulary 크기가 달라 loss 값을 규모끼리 그대로 비교할 수는 없다. 그래서 출발 기준값 `ln(V)`에서 얼마나 내려왔는지로 보면, validation loss 기준으로 Smoke는 1.27(5.704 → 4.434), Light는 1.27(6.908 → 5.633), Basic은 1.20(8.006 → 6.805) 내려왔다.
 
 - 학습 중 생성(epoch 끝마다 `generate_text_simple`로 greedy, prompt `이 영화는`, 새 token 50개):
 
@@ -1088,7 +1091,7 @@ step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 떨어져
 | AI (Claude) | Day 2: 내가 쓴 `merge_pair`, `train`이 실패한 이유. 정답 코드가 아니라 원인과 힌트만 요청 | 직접 구현하고 pytest 실행 | `test_bpe.py` 17 passed, 손계산과 일치 |
 | AI (Claude) | Day 4: 구현 코드 리뷰(dropout 위치). Day 5: mask를 넘기는 방법 | 직접 구현 | `test_attention_practice.py` 10 passed, `test_attention.py` 12 passed |
 | AI (Claude) | Day 8: `last_token_logits`. 빈칸 4개짜리 실습 스크립트와 단계별 힌트를 받아 한 줄씩 작성. `prepare_for_classification`은 교재 6.5 코드를 바탕으로 쓰고 `in_features`의 뜻과 `emb_dim`을 얻는 힌트를 받음 | 교재 6.5 읽기, `prepare_for_classification` 먼저 작성 | `test_finetune.py` 11 passed <!-- TODO: 실습 스크립트를 직접 실행해 확인한 내용 --> |
-| AI (Claude) | 이 발표 자료와 REPORT.md의 초안 문장, Mermaid 그림, PNG 그림 29종(Day별 테스트 케이스 그림 6종 포함)과 Day 제목 앞의 색 막대, 보조 실험(`images/experiments.py`, `images/experiment_nomask.py`)을 AI가 작성. 작성 지침에 맞춘 보강, 노트북 출력 대조, 중복·어색한 문장 첨삭도 AI(Claude Code)가 함 | 대화에서 내가 답한 내용과 저장소 코드·노트북 출력을 재료로 줌 | <!-- TODO: 읽고 고친 부분, 수치를 노트북과 대조한 방법 --> |
+| AI (Claude) | 이 발표 자료와 REPORT.md의 초안 문장, Mermaid 그림, PNG 그림 30종(Day별 테스트 케이스 그림 6종 포함)과 Day 제목 앞의 색 막대, 보조 실험(`images/experiments.py`, `images/experiment_nomask.py`)을 AI가 작성. 작성 지침에 맞춘 보강, 노트북 출력 대조, 중복·어색한 문장 첨삭도 AI(Claude Code)가 함 | 대화에서 내가 답한 내용과 저장소 코드·노트북 출력을 재료로 줌 | <!-- TODO: 읽고 고친 부분, 수치를 노트북과 대조한 방법 --> |
 
 [repo-sha]: https://github.com/Jungle-week14-team4/gpt-lab/tree/750fe93cd0be01dedbc852d0b64850bdd53fa8e8
 [nb]: https://github.com/Jungle-week14-team4/gpt-lab/blob/fdde7380c2fdae5871a4d516e8d110792cebdb2c/gpt-lab.ipynb

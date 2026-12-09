@@ -247,3 +247,12 @@ with torch.no_grad():
     print("E16 pad 5개:", "last_token_logits", r4(b16[0]), "| [:, -1, :]", r4(m16(long16)[0, -1]))
     print("E16 last_token_logits 차이 최대", f"{(a16 - b16).abs().max().item():.1e}", "| shape", tuple(a16.shape),
           "| [:, -1, :] 차이 최대", round((m16(short16)[0, -1] - m16(long16)[0, -1]).abs().max().item(), 4))
+
+# ---- E17. Day 4: 노트북 셀 21과 같은 코드로 score를 다시 계산 (그림 sqrt-d-scaling의 score 행) ----
+torch.manual_seed(0)
+D = 64
+q, k = torch.randn(1, 5, D), torch.randn(1, 5, D)
+raw = (q @ k.transpose(-2, -1))[0, 0]
+r3 = lambda v: [round(x, 3) for x in v.tolist()]
+print("E17 score", r3(raw), "| score / sqrt(D)", r3(raw / math.sqrt(D)))
+print("E17 weight: 나눈 뒤", r3(torch.softmax(raw / math.sqrt(D), -1)), "| 나누지 않고", r3(torch.softmax(raw, -1)))
