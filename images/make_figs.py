@@ -1607,32 +1607,50 @@ def fig_test6(T, path):
     title(ax, T, 0.5, 9.4, "sublayer 출력이 0이면 {블록 출력은 입력과 같다}",
           "test_shortcut_keeps_input_when_sublayers_output_zero.  att.out_proj와 ff의 마지막 Linear를 0으로 만듦")
     ym, h = 6.1, 1.15
+    # 노드 부분은 where-day6의 블록 그림과 같은 양식이다: 테두리 없는 옅은 상자, 회색 화살표, 파란 숏컷 선과 갈라지는 점,
+    # 선 위의 "숏컷" 이름표. 이 그림은 where 그림보다 1 inch당 단위가 작아서 점·이름표 크기에 K를 곱한다.
+    S = SOFT["dark" if T is THEMES["dark"] else "light"]
+    K = 18 / 23
+
+    def rbox(x, y, w, hh, fc, r=0.12, z=1.0):
+        ax.add_patch(FancyBboxPatch((x, y), w, hh, boxstyle=f"round,pad=0,rounding_size={r}", fc=fc,
+                                    ec=S["edge"] or "none", lw=1 if S["edge"] and fc == T["panel"] else 0, zorder=z))
 
     def arrow(x1, y1, x2, y2, col=None, lw=1.2):
-        ax.annotate("", xy=(x2, y2), xytext=(x1, y1),
-                    arrowprops=dict(arrowstyle="-|>", color=col or T["ink2"], lw=lw, shrinkA=0, shrinkB=0, mutation_scale=9))
+        ax.add_patch(FancyArrowPatch((x1, y1), (x2, y2), arrowstyle="-|>", mutation_scale=9, color=col or S["line"], lw=lw,
+                                     shrinkA=0, shrinkB=0, zorder=2.5))
 
-    def two(x, w, name, code, fc, ec, tc, cc):
-        box(ax, x, ym - h / 2, w, h, fc, ec)
-        ax.text(x + w / 2, ym + 0.2, name, color=tc, fontsize=10.5, ha="center", va="center", fontweight="bold")
-        ax.text(x + w / 2, ym - 0.26, code, color=cc, fontsize=9.5, ha="center", va="center")
+    def node(x, w, name, code=None, on=False):
+        rbox(x, ym - h / 2, w, h, T["s1"] if on else T["panel"])
+        tc, cc = (T["on_s1"], T["on_s1"]) if on else (T["ink"], T["ink2"])
+        if code:
+            ax.text(x + w / 2, ym + 0.2, name, color=tc, fontsize=10.5, ha="center", va="center", fontweight="bold", zorder=3)
+            ax.text(x + w / 2, ym - 0.26, code, color=cc, fontsize=9.5, ha="center", va="center", zorder=3)
+        else:
+            ax.text(x + w / 2, ym, name, color=tc, fontsize=11, ha="center", va="center", fontweight="bold", zorder=3)
 
-    box(ax, 0.5, ym - h / 2, 1.8, h, T["box"], T["axis"], "입력 x", T["ink"], 11, bold=True)
-    two(3.5, 4.0, "어텐션 sublayer", "norm1 → att", T["box"], T["axis"], T["ink"], T["ink2"])
-    two(9.6, 4.0, "피드 포워드 sublayer", "norm2 → ff", T["box"], T["axis"], T["ink"], T["ink2"])
-    box(ax, 15.6, ym - h / 2, 1.9, h, T["s1"], T["s1"], "출력 = x", T["on_s1"], 11, bold=True)
+    def pill(xc, yc, text):
+        w = (0.46 + 0.21 * len(text) + 0.13 * sum(1 for c in text if "가" <= c <= "힣")) * K
+        rbox(xc - w / 2, yc - 0.3 * K, w, 0.6 * K, T["s1"], r=0.3 * K, z=4)
+        ax.text(xc, yc, text, color=T["on_s1"], fontsize=9.5, ha="center", va="center", fontweight="bold", zorder=5)
+
+    node(0.5, 1.8, "입력 x")
+    node(3.5, 4.0, "어텐션 sublayer", "norm1 → att")
+    node(9.6, 4.0, "피드 포워드 sublayer", "norm2 → ff")
+    node(15.6, 1.9, "출력 = x", on=True)
     for cx in (8.55, 14.65):
-        ax.add_patch(Circle((cx, ym), 0.36, fc=T["s1"], ec=T["s1"], lw=1.2, zorder=3))
+        ax.add_patch(Circle((cx, ym), 0.36, fc=T["s1"], ec="none", zorder=3))
         ax.text(cx, ym, "+", color=T["on_s1"], fontsize=11, ha="center", va="center", fontweight="bold", zorder=4)
     arrow(2.3, ym, 3.47, ym); arrow(7.5, ym, 8.16, ym); arrow(8.91, ym, 9.57, ym)
     arrow(13.6, ym, 14.26, ym); arrow(15.01, ym, 15.57, ym)
     for xm in (7.83, 13.93):
         ax.text(xm, ym + 0.32, "0", color=T["ink"], fontsize=11, ha="center", va="center", fontweight="bold")
-    ys = ym + 1.25
+    ys = ym + 1.6                                                              # 숏컷 선의 높이
     for xb, xa in ((2.9, 8.55), (9.24, 14.65)):
-        ax.plot([xb, xb, xa], [ym, ys, ys], color=T["s1"], lw=2, solid_capstyle="round", solid_joinstyle="round")
-        arrow(xa, ys, xa, ym + 0.38, col=T["s1"], lw=2)
-        ax.text((xb + xa) / 2, ys + 0.27, "숏컷: x를 그대로 더한다", color=T["ink2"], fontsize=9.5, ha="center", va="center")
+        ax.add_patch(Circle((xb, ym), 0.11 * K, fc=T["s1"], ec="none", zorder=5))   # 숏컷이 갈라지는 곳
+        ax.plot([xb, xb, xa], [ym, ys, ys], color=T["s1"], lw=1.6, solid_capstyle="round", solid_joinstyle="round", zorder=2.5)
+        arrow(xa, ys, xa, ym + 0.38, col=T["s1"], lw=1.6)
+        pill((xb + xa) / 2, ys, "숏컷")
     # 값 비교
     x0, st, w, hh = 4.7, 1.75, 1.6, 0.78
     for r, (lab, fc, ec, tc) in enumerate([("입력 x[0, 0, :4]", T["box"], T["axis"], T["ink"]),
