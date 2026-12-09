@@ -259,6 +259,8 @@ print("E17 weight: 나눈 뒤", r3(torch.softmax(raw / math.sqrt(D), -1)), "| �
 
 # ---- E18. Day 5: 학습된 Smoke 모델의 head별 attention weight (그림 head-weights) ----
 # data/smoke_ckpt.pth는 노트북 셀 40이 저장한 checkpoint다(저장소에는 올리지 않는 파일). 없으면 건너뛴다.
+# 입력은 "하다가는"이다. Smoke vocabulary에서 하(281), 다(267), 가(284), 는(272)이 각각 token 하나라서
+# token 하나가 글자 하나로 떨어진다. E18~E21이 모두 이 입력을 쓴다.
 from configs import SMOKE_CONFIG
 from model import GPTModel
 ckpt18 = ROOT / "data" / "smoke_ckpt.pth"
@@ -266,20 +268,20 @@ if ckpt18.exists():
     m18 = GPTModel(SMOKE_CONFIG)
     m18.load_state_dict(torch.load(ckpt18, map_location="cpu")["model_state_dict"])
     m18.eval()
-    ids18 = tok.encode("이 영화는")
+    ids18 = tok.encode("하다가는")
     x18 = torch.tensor([ids18])
     with torch.no_grad():
         h18 = m18.drop_emb(m18.tok_emb(x18) + m18.pos_emb(torch.arange(x18.shape[1])))
         blk18 = m18.trf_blocks[0]
         ctx18, w18 = blk18.att(blk18.norm1(h18), return_attention_weights=True)
-    print("E18 ids", ids18, "| weight shape", tuple(w18.shape), "| head_dim", blk18.att.head_dim, "| 출력 shape", tuple(ctx18.shape))
+    print("E18 입력", [tok.id_to_token[i].decode("utf-8") for i in ids18], "| ids", ids18, "| weight shape", tuple(w18.shape), "| head_dim", blk18.att.head_dim, "| 출력 shape", tuple(ctx18.shape))
     for hd in range(w18.shape[1]):
         print("E18 첫 블록 head", hd, "마지막 token의 weight", r3(w18[0, hd, -1]))
 else:
     print("E18 건너뜀: data/smoke_ckpt.pth 없음")
 
 # ---- E19. Day 4: 같은 모델에서 token 하나의 query·key·value, 그리고 weight × value (그림 qkv-roles, weighted-sum) ----
-# E18과 같은 입력("이 영화는")을 쓴다. head 0은 d_out 64칸 중 앞 16칸이다(view(B, T, H, D)의 첫 구간).
+# E18과 같은 입력("하다가는")을 쓴다. head 0은 d_out 64칸 중 앞 16칸이다(view(B, T, H, D)의 첫 구간).
 # Day 4 함수 scaled_dot_product_attention에 head 0의 query, key, value를 직접 넣어 E18의 head 0 weight와 같은지도 본다.
 if ckpt18.exists():
     att19 = blk18.att

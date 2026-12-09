@@ -118,7 +118,7 @@ flowchart LR
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day2-dark.png">
-  <img src="images/where-day2-light.png" alt="GPT 모델 구조에서 Day 2가 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 토큰화(BPETokenizer) 상자가 강조돼 있다" width="100%">
+  <img src="images/where-day2-light.png" alt="GPT 모델 구조에서 Day 2가 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 토큰화(BPETokenizer) 상자가 강조돼 있다. 아래 줄은 BPETokenizer.train의 예시로, aaabdaaabac의 byte 11개가 3번 병합돼 token 5개 aaab, d, aaab, a, c(262, 104, 262, 101, 103)가 된다. 병합 순서는 260 = aa, 261 = ab, 262 = aaab다" width="100%">
 </picture>
 
 <br/>
@@ -211,7 +211,7 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day3-dark.png">
-  <img src="images/where-day3-light.png" alt="GPT 모델 구조에서 Day 3이 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 입력·정답 쌍(GPTDatasetV1) 상자가 강조돼 있고, 임베딩 상자는 관련된 부분으로 옅게 칠해져 있다" width="100%">
+  <img src="images/where-day3-light.png" alt="GPT 모델 구조에서 Day 3이 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 입력·정답 쌍(GPTDatasetV1) 상자가 강조돼 있고, 임베딩 상자는 관련된 부분으로 옅게 칠해져 있다. 아래 줄은 슬라이딩 윈도의 예시로, token IDs 10, 11, 12, 13, 14를 max_length 3, stride 1로 자르면 시작 0은 input 10, 11, 12와 target 11, 12, 13, 시작 1은 input 11, 12, 13과 target 12, 13, 14가 된다" width="100%">
 </picture>
 
 <br/>
@@ -297,7 +297,7 @@ token 33개를 `max_length` 8, `stride` 8로 자르면 샘플이 정확히 4개�
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day4-dark.png">
-  <img src="images/where-day4-light.png" alt="GPT 모델 구조에서 Day 4가 구현한 곳. 트랜스포머 블록 하나의 안쪽(층 정규화 → 마스크드 멀티 헤드 어텐션 → 숏컷 더하기 → 층 정규화 → 피드 포워드 → 숏컷 더하기)에서 멀티 헤드 어텐션 상자 안의 어텐션 계산(head 하나) 상자가 강조돼 있다" width="100%">
+  <img src="images/where-day4-light.png" alt="GPT 모델 구조에서 Day 4가 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 블록 × N 상자가 강조돼 있다. 아래 줄은 블록 안에서 head 하나가 하는 scaled_dot_product_attention의 계산 순서로, Q·K·V (B, T, D)에서 시작해 score(Q @ K 전치) → mask(미래 칸을 -inf로) → scaling(sqrt(D)로 나눔) → softmax(행의 합 1) → 가중합(weight @ V)을 거쳐 context_vec이 된다" width="100%">
 </picture>
 
 <br/>
@@ -312,19 +312,19 @@ token 33개를 `max_length` 8, `stride` 8로 자르면 샘플이 정확히 4개�
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/qkv-roles-dark.png">
-  <img src="images/qkv-roles-light.png" alt="학습된 Smoke 모델 첫 블록에서 이 영화는의 마지막 token 는의 벡터 x(앞 4칸 -0.374, 1.565, 0.393, -0.664)가 서로 다른 Linear 세 개를 지나 query(-0.479, 1.144, -0.887, 0.100), key(1.243, -0.012, -0.411, -0.455), value(0.679, -0.347, -0.444, 0.045)가 된다. query는 다른 token의 key와 점곱해 score를 만들고, key는 다른 token의 query와 점곱되고, value는 weight만큼 곱해져 새 벡터에 들어간다" width="100%">
+  <img src="images/qkv-roles-light.png" alt="학습된 Smoke 모델 첫 블록에서 하다가는의 마지막 token 는의 벡터 x(앞 4칸 -0.374, 1.565, 0.393, -0.664)가 서로 다른 Linear 세 개를 지나 query(-0.479, 1.144, -0.887, 0.100), key(1.243, -0.012, -0.411, -0.455), value(0.679, -0.347, -0.444, 0.045)가 된다. query는 다른 token의 key와 점곱해 score를 만들고, key는 다른 token의 query와 점곱되고, value는 weight만큼 곱해져 새 벡터에 들어간다" width="100%">
 </picture>
 
-<sub>노트북 셀 40이 저장한 Smoke checkpoint의 값이다(보조 실험 E19). Linear 세 개는 Day 5의 `MultiHeadAttention`에 있고, Day 4 함수는 이 세 벡터를 입력으로 받는다.</sub>
+<sub>노트북 셀 40이 저장한 Smoke checkpoint의 값이다(보조 실험 E19). 입력 "하다가는"은 이 모델의 vocabulary에서 하, 다, 가, 는 네 token으로 나뉜다. Linear 세 개는 Day 5의 `MultiHeadAttention`에 있고, Day 4 함수는 이 세 벡터를 입력으로 받는다.</sub>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/qk-score-dark.png">
-  <img src="images/qk-score-light.png" alt="같은 모델의 head 0에서 token 는의 query(앞 4칸 -0.479, 1.144, -0.887, 0.100)를 네 token의 key와 각각 점곱해 score를 만든다. key 앞 4칸은 이가 -0.501, 0.931, -0.543, 0.050, 공백과 영의 첫 byte가 -0.479, -1.182, -0.501, -0.065, 영의 나머지와 화가 0.245, -0.130, -0.188, -0.911, 는이 1.243, -0.012, -0.411, -0.455이고, score는 차례로 1.306, -1.086, -0.907, -2.300이다" width="100%">
+  <img src="images/qk-score-light.png" alt="같은 모델의 head 0에서 token 는의 query(앞 4칸 -0.479, 1.144, -0.887, 0.100)를 네 token의 key와 각각 점곱해 score를 만든다. key 앞 4칸은 하가 -0.039, 0.957, -0.328, -0.715, 다가 -0.656, 0.161, -0.077, 0.175, 가가 -0.083, 0.456, -0.061, -0.016, 는이 1.243, -0.012, -0.411, -0.455이고, score는 차례로 -0.004, 3.198, -1.608, -2.300이다" width="100%">
 </picture>
 
 **score를 만드는 방법**: query와 key의 같은 칸끼리 곱해 모두 더한다(점곱). key 하나마다 score가 하나 나온다.
 
-<sub>보조 실험 E20. 이 score를 `sqrt(16) = 4`로 나눠 softmax하면 이 절 마지막 그림의 weight(0.395, 0.217, 0.227, 0.160)가 된다.</sub>
+<sub>보조 실험 E20. 이 score를 `sqrt(16) = 4`로 나눠 softmax하면 이 절 마지막 그림의 weight(0.224, 0.499, 0.150, 0.126)가 된다.</sub>
 
 <details>
 <summary>계산 순서 전체 보기 (shape 포함)</summary>
@@ -361,7 +361,7 @@ flowchart LR
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/weighted-sum-dark.png">
-  <img src="images/weighted-sum-light.png" alt="같은 모델의 head 0에서 token 는의 새 벡터를 만드는 계산. weight 0.395, 0.217, 0.227, 0.160을 네 token의 value에 곱해 더한다. value 앞 4칸은 이가 -0.820, -0.257, -0.605, 0.855, 공백과 영의 첫 byte가 -0.540, -0.524, -0.612, 0.560, 영의 나머지와 화가 -0.619, 0.087, 0.624, -0.377, 는이 0.679, -0.347, -0.444, 0.045이고, 더한 새 벡터는 -0.473, -0.251, -0.302, 0.381이다" width="100%">
+  <img src="images/weighted-sum-light.png" alt="같은 모델의 head 0에서 token 는의 새 벡터를 만드는 계산. weight 0.224, 0.499, 0.150, 0.126을 네 token의 value에 곱해 더한다. value 앞 4칸은 하가 -1.536, -1.230, -0.520, 0.136, 다가 -0.381, -0.787, -1.064, 0.668, 가가 -0.046, -0.174, 1.286, -0.075, 는이 0.679, -0.347, -0.444, 0.045이고, 더한 새 벡터는 -0.456, -0.739, -0.511, 0.358이다" width="100%">
 </picture>
 
 **새 벡터를 만드는 방법**: value에 weight를 곱해 더한다. weight가 큰 token의 value가 더 많이 섞인다.
@@ -437,7 +437,7 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day5-dark.png">
-  <img src="images/where-day5-light.png" alt="GPT 모델 구조에서 Day 5가 구현한 곳. 트랜스포머 블록 하나의 안쪽에서 마스크드 멀티 헤드 어텐션 상자 전체가 강조돼 있고, 그 안의 어텐션 계산 상자는 관련된 부분으로 옅게 칠해져 있다" width="100%">
+  <img src="images/where-day5-light.png" alt="GPT 모델 구조에서 Day 5가 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 블록 × N 상자가 강조돼 있다. 아래 줄은 MultiHeadAttention.forward의 순서로, 입력 x (B, T, d_in)에서 시작해 Q·K·V(Linear 세 개) → head 분리(view → transpose) → Day 4(Day 4 함수를 head마다) → head 결합(transpose → contiguous → view) → out_proj(결과를 섞는다)를 거쳐 context_vec이 된다" width="100%">
 </picture>
 
 <br/>
@@ -452,7 +452,7 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/head-weights-dark.png">
-  <img src="images/head-weights-light.png" alt="학습된 Smoke 모델 첫 블록에서 이 영화는의 마지막 token 는이 네 token에 준 weight. head 0은 0.395, 0.217, 0.227, 0.160으로 이에 가장 크고, head 1은 0.249, 0.145, 0.318, 0.288로 영화 쪽에, head 2는 0.208, 0.207, 0.179, 0.406, head 3은 0.217, 0.208, 0.216, 0.359로 자기 자신에 가장 크다" width="100%">
+  <img src="images/head-weights-light.png" alt="학습된 Smoke 모델 첫 블록에서 하다가는의 마지막 token 는이 네 token에 준 weight. head 0은 0.224, 0.499, 0.150, 0.126으로 다에 가장 크고, head 1은 0.264, 0.172, 0.309, 0.255로 가에, head 2는 0.244, 0.226, 0.098, 0.432, head 3은 0.227, 0.244, 0.190, 0.339로 자기 자신에 가장 크다" width="100%">
 </picture>
 
 <sub>노트북 셀 40이 저장한 Smoke checkpoint에서 뽑은 값이다(보조 실험 E18).</sub>
@@ -550,7 +550,7 @@ context_vec = self.out_proj(context_vec)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day6-dark.png">
-  <img src="images/where-day6-light.png" alt="GPT 모델 구조에서 Day 6이 구현한 곳. 트랜스포머 블록 하나의 안쪽에서 층 정규화 2개(norm1, norm2), 피드 포워드(ff), 숏컷 2개와 윗줄의 블록 × N 상자가 강조돼 있다" width="100%">
+  <img src="images/where-day6-light.png" alt="GPT 모델 구조에서 Day 6이 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 블록 × N 상자가 강조돼 있다. 아래 줄은 트랜스포머 블록 하나의 안쪽(층 정규화 → 마스크드 멀티 헤드 어텐션 → 숏컷 더하기 → 층 정규화 → 피드 포워드 → 숏컷 더하기)이고, 층 정규화 2개(norm1, norm2), 피드 포워드(ff), 숏컷 2개가 강조돼 있다" width="100%">
 </picture>
 
 <br/>
@@ -569,10 +569,10 @@ context_vec = self.out_proj(context_vec)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/gelu-relu-dark.png">
-  <img src="images/gelu-relu-light.png" alt="FeedForward의 흐름과 GELU 곡선. 윗줄은 입력(emb_dim) → Linear(emb_dim → 4 * emb_dim) → GELU → Linear(4 * emb_dim → emb_dim) → 출력(emb_dim)이다. 아래는 GELU와 ReLU 곡선이고, 학습된 Smoke 모델에서 token 는의 첫 Linear 뒤 256칸이 GELU 곡선 위에 점으로 찍혀 있다. 음수였던 105칸은 모두 -0.170에서 0 사이로 눌리고, 양수였던 151칸은 거의 그대로 지나간다" width="100%">
+  <img src="images/gelu-relu-light.png" alt="FeedForward의 흐름과 GELU 곡선. 윗줄은 입력(emb_dim) → Linear(emb_dim → 4 * emb_dim) → GELU → Linear(4 * emb_dim → emb_dim) → 출력(emb_dim)이다. 아래는 GELU와 ReLU 곡선이고, 학습된 Smoke 모델에서 token 는의 첫 Linear 뒤 256칸이 GELU 곡선 위에 점으로 찍혀 있다. 음수였던 108칸은 모두 -0.170에서 0 사이로 눌리고, 양수였던 148칸은 거의 그대로 지나간다" width="100%">
 </picture>
 
-**GELU가 ReLU보다 나은 점**: ReLU는 음수를 모두 0으로 만들어 그 칸의 기울기도 0이 된다. GELU는 음수에도 작은 값과 기울기가 남아, 음수였던 105칸으로도 gradient가 흐른다. 0에서 꺾이지 않고 부드럽게 이어진다.
+**GELU가 ReLU보다 나은 점**: ReLU는 음수를 모두 0으로 만들어 그 칸의 기울기도 0이 된다. GELU는 음수에도 작은 값과 기울기가 남아, 음수였던 108칸으로도 gradient가 흐른다. 0에서 꺾이지 않고 부드럽게 이어진다.
 
 <sub>점은 노트북 셀 40이 저장한 Smoke checkpoint의 값이다(보조 실험 E21). GELU와 ReLU의 비교는 교재 4.3과 `src/model.py`의 GELU 설명을 따랐다.</sub>
 
@@ -659,7 +659,7 @@ x = x + shortcut
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day7-dark.png">
-  <img src="images/where-day7-light.png" alt="GPT 모델 구조에서 Day 7이 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 임베딩, 최종 정규화, 출력 층, loss · 생성 상자가 강조돼 있고, 블록 × N 상자는 관련된 부분으로 옅게 칠해져 있다" width="100%">
+  <img src="images/where-day7-light.png" alt="GPT 모델 구조에서 Day 7이 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 임베딩, 최종 정규화, 출력 층, loss · 생성 상자가 강조돼 있고, 블록 × N 상자는 관련된 부분으로 옅게 칠해져 있다. 아래 줄은 logits (B, T, vocab_size)가 두 곳에 쓰이는 모습이다. calc_loss_batch는 모든 위치로 cross entropy를 계산해 loss를 내고, generate_text_simple은 마지막 위치에서 argmax로 새 token을 골라 뒤에 붙인다" width="100%">
 </picture>
 
 <br/>
@@ -792,7 +792,7 @@ idx = torch.cat((idx, idx_next), dim=1)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day8-dark.png">
-  <img src="images/where-day8-light.png" alt="GPT 모델 구조에서 Day 8이 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 출력 층(out_head) 상자가 강조돼 있고, 블록 × N과 최종 정규화 상자는 관련된 부분으로 옅게 칠해져 있다" width="100%">
+  <img src="images/where-day8-light.png" alt="GPT 모델 구조에서 Day 8이 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 출력 층(out_head) 상자가 강조돼 있고, 블록 × N과 최종 정규화 상자는 관련된 부분으로 옅게 칠해져 있다. 아래 줄은 분류용으로 바꾼 두 곳이다. prepare_for_classification은 out_head를 emb_dim → vocab_size에서 emb_dim → num_classes로 교체하고 새 out_head, 마지막 블록, final_norm만 학습한다. last_token_logits는 token 5, 6, 7 뒤에 pad가 붙은 문장에서 마지막 non-pad 위치인 7의 logits만 쓴다" width="100%">
 </picture>
 
 <br/>
@@ -1142,8 +1142,6 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 | 출처 | 질문·참고 내용 | 먼저 시도한 것 | 직접 검증한 방법 |
 |---|---|---|---|
 | 교재 『밑바닥부터 만들면서 배우는 LLM』 | Day별 범위는 [1. 8일 진행 순서](#s1)에 있음. 그림 4-15(GPT 모델 구조)를 참고해 Day별 위치 그림을 이 저장소의 모듈 이름으로 새로 그림 | | 노트북의 작은 tensor 실험 |
-| HINTS.md | <!-- TODO: 사용한 Day와 힌트 단계 --> | | |
-| 동료 | <!-- TODO: 코어타임에서 참고한 내용 --> | | |
 | AI (Claude) | 개념 질문: BPE, 슬라이딩 윈도, 임베딩, attention, `sqrt(D)`, mask, multi-head, LayerNorm, 숏컷, logits, cross entropy, 학습 루프 | 교재의 해당 절을 먼저 읽음 | 핵심 질문에 내 말로 답한 뒤 틀린 부분을 다시 설명. 노트북 실험으로 확인 |
 | AI (Claude) | Day 2: 내가 쓴 `merge_pair`, `train`이 실패한 이유. 정답 코드가 아니라 원인과 힌트만 요청 | 직접 구현하고 pytest 실행 | `test_bpe.py` 17 passed, 손계산과 일치 |
 | AI (Claude) | Day 4: 구현 코드 리뷰(dropout 위치). Day 5: mask를 넘기는 방법 | 직접 구현 | `test_attention_practice.py` 10 passed, `test_attention.py` 12 passed |

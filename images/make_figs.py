@@ -16,7 +16,8 @@
   - images/experiments.py의 출력(src/ 코드로 다시 계산): mask-fill, head-split, shortcut-gradient,
     last-position, last-nonpad, freeze-params
   - images/experiment_nomask.py의 출력: nomask-loss
-  - 수치 없음(src/model.py, src/attention.py의 모듈 이름으로 그린 구조): where-day2 ~ where-day8
+  - src/의 모듈·함수 이름으로 그린 구조. 아래 줄의 예시 값은 과제 문서의 예시(Day 2 "aaabdaaabac", Day 3 [10, 11, 12, 13, 14])와
+    tests/test_finetune.py의 test_uses_last_non_pad_position 입력(Day 8): where-day2 ~ where-day8
   - 수치 없음(Day 제목 앞에 붙이는 계열 색 막대): day-bar
   - 수치 없음(src/configs.py의 Smoke 설정 emb_dim 64, n_heads 4로 그린 구조): head-concat
   - images/experiments.py의 출력 E11~E16(tests/의 테스트 하나와 같은 입력을 src/ 코드에 넣은 값): test-day3 ~ test-day8
@@ -53,9 +54,9 @@ plt.rcParams["axes.unicode_minus"] = False
 
 THEMES = {
     "light": dict(surface="#ffffff", ink="#191919", ink2="#666666", grid="#e7e7e7", axis="#c2c2c2",
-                  s1="#257de0", s2="#f04452", tint="#cce3fd", box="#f3f3f3", on_s1="#ffffff", frame="#d1d9e0"),
+                  s1="#257de0", s2="#f04452", tint="#cce3fd", box="#f3f3f3", on_s1="#ffffff", frame="#d1d9e0", panel="#f2f4f6"),
     "dark": dict(surface="#0d1117", ink="#efefef", ink2="#9c9c9c", grid="#303030", axis="#474747",
-                 s1="#338ced", s2="#f04452", tint="#0e3d7e", box="#1c2128", on_s1="#ffffff", frame="#3d444d"),
+                 s1="#338ced", s2="#f04452", tint="#0e3d7e", box="#1c2128", on_s1="#ffffff", frame="#3d444d", panel="#161b22"),
 }
 
 
@@ -232,6 +233,7 @@ def fig_scaling(T, path):
                "차이가 1.28로 줄어 weight가 다섯 칸에 퍼진다")]
     nonzero = [w for _, _, ws, _ in panels for w in ws if w > 0]
     lo, hi = min(nonzero), max(nonzero)                 # 두 패널이 같은 색 기준을 쓴다
+    tint2 = tuple(b + (c - b) * 0.25 for b, c in zip(matplotlib.colors.to_rgb(T["surface"]), matplotlib.colors.to_rgb(T["s2"])))
     fig, ax = canvas(T, 9, 4.7, (0, 18), (0, 9.4))
     title(ax, T, 0.5, 9.0, "sqrt(D)로 나누지 않으면 softmax가 {한 칸으로 쏠린다}",
           "D = 64, query 하나와 key 5개의 score 한 행 (노트북 Day 4 실험). 원의 넓이와 색 = weight, 각 행의 합 = 1")
@@ -251,7 +253,8 @@ def fig_scaling(T, path):
             # weight 칸: 한 칸이 절반 넘게 가져가면(쏠림) 계열 2 테두리
             w = ws[j]
             skew = w == top and w > 0.5
-            box(ax, cx(j) - cw / 2, yw, cw, hw, T["surface"], T["s2"] if skew else T["axis"], lw=2 if skew else 1.2)
+            # 쏠린 칸은 계열 2 테두리에, 같은 색을 배경색과 25%로 섞은 색으로 안을 채운다
+            box(ax, cx(j) - cw / 2, yw, cw, hw, tint2 if skew else T["surface"], T["s2"] if skew else T["axis"], lw=2 if skew else 1.2)
             if w > 0:
                 ax.add_patch(Circle((cx(j), yw + hw * 0.6), 0.56 * math.sqrt(w), fc=ramp(T, (w - lo) / (hi - lo)), ec="none"))
             ax.text(cx(j), yw + 0.33, f"{w:.3f}", color=T["ink"] if w > 0 else T["ink2"], fontsize=10,
@@ -265,7 +268,8 @@ def fig_scaling(T, path):
 
 
 # ---------- 3-2. token 벡터 하나에서 query, key, value를 만든다 ----------
-# 수치는 images/experiments.py E19: 노트북 셀 40이 저장한 Smoke checkpoint, 첫 블록, "이 영화는"의 마지막 token.
+# 수치는 images/experiments.py E19: 노트북 셀 40이 저장한 Smoke checkpoint, 첫 블록, "하다가는"의 마지막 token.
+# "하다가는"은 Smoke vocabulary에서 하, 다, 가, 는 네 token으로 떨어진다(token 하나가 글자 하나).
 def fig_qkv(T, path):
     X = [-0.374, 1.565, 0.393, -0.664]
     ROWS = [("query", "W_query(x)", [-0.479, 1.144, -0.887, 0.100], "찾는 쪽",
@@ -276,7 +280,7 @@ def fig_qkv(T, path):
              "weight만큼 곱해져 새 벡터에 들어간다")]
     fig, ax = canvas(T, 9, 4.3, (0, 18), (0.6, 9.2))
     title(ax, T, 0.5, 8.8, "token 벡터 하나에서 {query, key, value 세 벡터}를 만든다",
-          'Smoke 모델(1 epoch 학습)의 첫 블록. "이 영화는"의 마지막 token "는". 64칸 중 앞 4칸의 값')
+          'Smoke 모델(1 epoch 학습)의 첫 블록. "하다가는"의 마지막 token "는". 64칸 중 앞 4칸의 값')
     cw, gap, ch = 1.3, 0.12, 0.95
     x0 = 3.7
     xe = x0 + 4 * cw + 3 * gap
@@ -310,15 +314,15 @@ def fig_qkv(T, path):
 # ---------- 3-2-2. query와 key를 점곱해 score를 만든다 ----------
 # 수치는 images/experiments.py E20: E19와 같은 checkpoint·입력, head 0, query는 마지막 token "는".
 def fig_qkscore(T, path):
-    NAMES = ["이", "공백 + 영의 첫 byte", "영의 나머지 + 화", "는"]
+    NAMES = ["하", "다", "가", "는"]
     Q = [-0.479, 1.144, -0.887, 0.100]
-    K = [[-0.501, 0.931, -0.543, 0.050], [-0.479, -1.182, -0.501, -0.065],
-         [0.245, -0.130, -0.188, -0.911], [1.243, -0.012, -0.411, -0.455]]
-    SC = [1.306, -1.086, -0.907, -2.300]
+    K = [[-0.039, 0.957, -0.328, -0.715], [-0.656, 0.161, -0.077, 0.175],
+         [-0.083, 0.456, -0.061, -0.016], [1.243, -0.012, -0.411, -0.455]]
+    SC = [-0.004, 3.198, -1.608, -2.300]
     fig, ax = canvas(T, 9, 6.3, (0, 18), (0, 12.6))
     title(ax, T, 0.5, 12.2, "query와 key를 {점곱해 score}를 만든다",
-          '같은 모델의 head 하나(head 0). query는 token "는". query와 key는 16칸 중 앞 4칸의 값')
-    x0, wc, gap, ch, step = 5.2, 2.7, 0.12, 0.9, 1.04
+          '같은 모델의 head 하나(head 0). 입력 "하다가는", query는 token "는". query와 key는 16칸 중 앞 4칸의 값')
+    x0, wc, gap, ch, step = 3.4, 2.7, 0.12, 0.9, 1.04     # x0: 행 이름이 한 글자라 텐서를 그림 가운데쯤에 둔다
     xe = x0 + 4 * wc + 3 * gap
     xm = x0 + 2 * wc + 1.5 * gap
     cx = lambda j: x0 + j * (wc + gap) + wc / 2
@@ -331,7 +335,7 @@ def fig_qkscore(T, path):
         ax.text(0.5, y + ch / 2, label, color=T["ink"], fontsize=10.5, va="center", fontweight="bold" if me else "normal")
         for j, v in enumerate(vals):
             box(ax, x0 + j * (wc + gap), y, wc, ch, style[0], style[1], f"{v:.3f}", T["ink"], 11,
-                bold=me and not dots and j == 0)
+                bold=me and not dots and v == max(vals))    # score 행에서는 가장 큰 칸만 굵게
         if dots:
             ax.text(xe + 0.3, y + ch / 2, "…", color=T["ink2"], fontsize=12, va="center")
         return y
@@ -369,18 +373,18 @@ QK_HEAD_SHIFT = 0.03  # va="top"은 글자 상자의 위쪽에 맞춘다. 글자
 # ---------- 3-3. weight를 곱한 value를 더해 새 벡터를 만든다 ----------
 # 수치는 images/experiments.py E19. weight 행은 head-weights 그림의 head 0과 같은 값이다(E18).
 def fig_weightedsum(T, path):
-    NAMES = ["이", "공백 + 영의 첫 byte", "영의 나머지 + 화", "는 (자기 자신)"]
-    WS = [0.395, 0.217, 0.227, 0.160]
-    V = [[-0.820, -0.257, -0.605, 0.855], [-0.540, -0.524, -0.612, 0.560],
-         [-0.619, 0.087, 0.624, -0.377], [0.679, -0.347, -0.444, 0.045]]
-    CTX = [-0.473, -0.251, -0.302, 0.381]
+    NAMES = ["하", "다", "가", "는 (query)"]                  # 는은 이 계산의 query token이기도 하다
+    WS = [0.224, 0.499, 0.150, 0.126]
+    V = [[-1.536, -1.230, -0.520, 0.136], [-0.381, -0.787, -1.064, 0.668],
+         [-0.046, -0.174, 1.286, -0.075], [0.679, -0.347, -0.444, 0.045]]
+    CTX = [-0.456, -0.739, -0.511, 0.358]
     lo, hi = min(WS), max(WS)
     fig, ax = canvas(T, 9, 4.9, (0, 18), (0, 9.8))
     title(ax, T, 0.5, 9.4, "value를 {weight만큼 섞어} 새 벡터를 만든다",
-          '같은 모델의 head 하나(head 0). query는 token "는". value 16칸 중 앞 4칸. 원의 넓이와 색 = weight')
-    cw, gap, ch, step = 1.45, 0.12, 0.9, 1.04
-    xw, ww = 4.6, 2.5                                   # weight 칸
-    xv = 8.3                                            # value 칸이 시작하는 x
+          '같은 모델의 head 하나(head 0). 입력 "하다가는", query는 token "는". value 16칸 중 앞 4칸. 원의 넓이와 색 = weight')
+    cw, gap, ch, step = 1.75, 0.12, 0.9, 1.04
+    xw, ww = 3.6, 2.5                                   # weight 칸
+    xv = 7.3                                            # value 칸이 시작하는 x
     xe = xv + 4 * cw + 3 * gap
     ytop = 6.55
     for x, name in [(0.5, "token"), (xw, "weight"), (xv, "value")]:
@@ -408,7 +412,7 @@ def fig_weightedsum(T, path):
     for j, v in enumerate(CTX):
         box(ax, xv + j * (cw + gap), yc, cw, ch, T["tint"], T["s1"], f"{v:.3f}", T["ink"], 10.5, bold=True)
     ax.text(xe + 0.3, yc + ch / 2, "…", color=T["ink2"], fontsize=12, va="center")
-    ax.text(0.5, 0.75, "첫 칸: 0.395 × (-0.820) + 0.217 × (-0.540) + 0.227 × (-0.619) + 0.160 × 0.679 = -0.473",
+    ax.text(0.5, 0.75, "첫 칸: 0.224 × (-1.536) + 0.499 × (-0.381) + 0.150 × (-0.046) + 0.126 × 0.679 = -0.456",
             color=T["ink2"], fontsize=10, va="center")
     save(fig, T, path)
 
@@ -806,6 +810,7 @@ def fig_maskfill(T, path):
     cols = ["과거", "과거", "미래 (채운 칸)"]
     nonzero = [w for _, _, ws, _ in panels for w in ws if w > 0]
     lo, hi = min(nonzero), max(nonzero)                 # 두 패널이 같은 색 기준을 쓴다
+    tint2 = tuple(b + (c - b) * 0.25 for b, c in zip(matplotlib.colors.to_rgb(T["surface"]), matplotlib.colors.to_rgb(T["s2"])))
     fig, ax = canvas(T, 9, 4.7, (0, 18), (0, 9.4))
     title(ax, T, 0.5, 9.0, "0으로 채우면 미래 token이 {weight 9%}를 받는다",
           "score 한 행 [2, 1, 미래]에 softmax를 한 결과. 원의 넓이와 색 = weight, 각 행의 합 = 1")
@@ -827,7 +832,9 @@ def fig_maskfill(T, path):
             # weight 칸: 0이면 가려진 칸(회색), 미래 token이 weight를 받았으면 계열 2 테두리
             w = ws[j]
             leak = future and w > 0
-            box(ax, cx(j) - cw / 2, yw, cw, hw, T["grid"] if w == 0 else T["surface"], T["s2"] if leak else T["axis"], lw=2 if leak else 1.2)
+            # 미래 token이 weight를 받은 칸은 계열 2 테두리에, 같은 색을 배경색과 25%로 섞은 색으로 안을 채운다 (sqrt-d-scaling과 같은 표시)
+            fill = tint2 if leak else (T["grid"] if w == 0 else T["surface"])
+            box(ax, cx(j) - cw / 2, yw, cw, hw, fill, T["s2"] if leak else T["axis"], lw=2 if leak else 1.2)
             if w > 0:
                 ax.add_patch(Circle((cx(j), yw + hw * 0.6), 0.68 * math.sqrt(w), fc=ramp(T, (w - lo) / (hi - lo)), ec="none"))
             ax.text(cx(j), yw + 0.33, f"{w:.3f}" if w > 0 else "0", color=T["ink"] if w > 0 else T["ink2"], fontsize=10.5,
@@ -886,16 +893,16 @@ def fig_headsplit(T, path):
 
 
 # ---------- 10-2. head마다 따로 본다 ----------
-# 학습된 Smoke 모델(1 epoch) 첫 블록에서 "이 영화는"의 마지막 token이 준 weight (E18).
+# 학습된 Smoke 모델(1 epoch) 첫 블록에서 "하다가는"의 마지막 token이 준 weight (E18).
 def fig_headweights(T, path):
-    W = [[0.395, 0.217, 0.227, 0.160], [0.249, 0.145, 0.318, 0.288],
-         [0.208, 0.207, 0.179, 0.406], [0.217, 0.208, 0.216, 0.359]]
-    cols = ["이", "공백 + 영의 첫 byte", "영의 나머지 + 화", "는 (자기 자신)"]
+    W = [[0.224, 0.499, 0.150, 0.126], [0.264, 0.172, 0.309, 0.255],
+         [0.244, 0.226, 0.098, 0.432], [0.227, 0.244, 0.190, 0.339]]
+    cols = ["하", "다", "가", "는 (query)"]                   # weighted-sum 그림과 같은 이름
     flat = [w for row in W for w in row]
     lo, hi = min(flat), max(flat)
     fig, ax = canvas(T, 9, 4.6, (0, 18), (0, 9.2))
     title(ax, T, 0.5, 8.8, "head 4개가 {각자 다른 token을 본다}",
-          'Smoke 모델(1 epoch 학습)의 첫 블록. "이 영화는"의 마지막 token "는"이 네 token에 준 weight. 원의 넓이와 색 = weight')
+          'Smoke 모델(1 epoch 학습)의 첫 블록. "하다가는"의 마지막 token "는"이 네 token에 준 weight. 원의 넓이와 색 = weight')
     cw, gap, hw, vgap = 3.55, 0.12, 1.3, 0.16
     x0, ytop = 2.8, 6.65
     cx = lambda j: x0 + j * (cw + gap) + cw / 2
@@ -911,7 +918,7 @@ def fig_headweights(T, path):
             ax.add_patch(Circle((cx(j) - 0.7, y + hw / 2), 0.72 * math.sqrt(w), fc=ramp(T, (w - lo) / (hi - lo)), ec="none"))
             ax.text(cx(j) + 0.7, y + hw / 2, f"{w:.3f}", color=T["ink"], fontsize=10.5, ha="center", va="center",
                     fontweight="bold" if best else "normal")
-    ax.text(0.5, 0.45, 'head 0은 "이"에, head 1은 "영화" 쪽에, head 2와 3은 자기 자신에 가장 큰 weight를 준다', color=T["ink2"], fontsize=10, va="center")
+    ax.text(0.5, 0.45, 'head 0은 "다"에, head 1은 "가"에, head 2와 3은 자기 자신에 가장 큰 weight를 준다', color=T["ink2"], fontsize=10, va="center")
     save(fig, T, path)
 
 
@@ -975,36 +982,36 @@ def fig_shortcut(T, path):
 
 
 # ---------- 12. FeedForward: Linear → GELU → Linear, 그리고 GELU와 ReLU ----------
-# 점은 images/experiments.py E21: 노트북 셀 40이 저장한 Smoke checkpoint, 첫 블록의 ff, "이 영화는"의 마지막 token "는".
+# 점은 images/experiments.py E21: 노트북 셀 40이 저장한 Smoke checkpoint, 첫 블록의 ff, "하다가는"의 마지막 token "는".
 # 첫 Linear 뒤 256칸(4 * emb_dim)의 값이다. GELU 뒤 값은 src/model.py의 GELU와 같은 식으로 계산한다.
 FF_HIDDEN = [
-    -0.311, 0.005, 0.138, 0.887, -0.345, 1.329, 0.441, 0.031, -0.263, 0.393, -0.315, 0.793, -1.853, 0.891, 0.368, 0.068,
-    -1.408, 0.711, 0.108, -0.701, -0.616, 1.279, -0.262, 1.165, 0.212, 1.142, -0.929, 1.045, 0.330, -0.084, 1.214, 0.829,
-    -0.377, 0.953, 0.357, 0.713, -0.706, -0.280, 0.166, -0.060, -0.529, -0.800, -0.236, -1.405, 1.059, -0.283, 0.723, 0.562,
-    0.062, 0.477, -0.314, -0.536, -0.379, -0.808, -0.130, 1.052, 0.438, -0.145, 0.601, -0.008, 0.559, -0.206, -0.228, -0.965,
-    0.458, 1.376, 0.164, -0.300, -0.224, 0.370, -0.108, 0.425, -0.599, 0.583, 0.204, 0.005, 0.601, -0.879, 0.731, 0.086,
-    -0.324, 0.539, -0.031, -0.297, -0.496, 0.307, -0.301, 1.371, 0.788, 0.902, 0.359, -1.220, -0.149, 0.384, 1.271, 0.149,
-    -0.843, 1.120, 0.056, -0.292, 0.091, -0.119, -0.620, -0.218, -0.600, 1.420, 0.065, -0.571, -0.846, -0.613, -0.601, 0.287,
-    -0.212, 0.541, 0.104, 1.118, -0.335, 0.399, 0.124, 0.622, -1.029, 0.290, -0.754, 0.971, -0.132, 1.088, 0.188, 1.441,
-    0.522, 0.814, 0.938, 0.838, 1.483, 0.805, 0.592, 0.798, -0.810, 0.470, 1.114, -0.423, -0.514, 1.557, -0.460, -0.352,
-    -0.770, -0.217, 0.555, -0.082, 0.736, 0.341, 0.399, 0.579, 0.411, 0.833, -0.464, -0.535, -0.807, 0.536, 0.068, -0.312,
-    0.674, 0.048, 0.263, 0.060, 1.100, 0.341, -0.493, 0.925, -0.277, 0.191, -0.485, 0.108, 0.280, -0.910, -0.325, 0.294,
-    0.133, -0.108, 0.207, 0.739, 0.257, -0.510, 0.163, 1.156, 0.318, 0.380, 0.291, 0.603, 0.422, -0.356, 0.221, 1.976,
-    0.725, -0.875, -0.320, -1.052, 0.675, 0.678, 0.208, -0.736, -0.390, -0.861, 0.680, -0.328, 0.589, -0.061, -0.203, -0.345,
-    -0.305, 0.053, 1.158, 1.246, 0.396, -0.579, 1.347, 0.303, 1.137, -0.332, -1.132, -0.852, -0.145, 0.379, 0.601, 1.045,
-    0.771, 1.067, -0.188, -0.203, -0.561, 0.667, 0.190, -0.510, -0.203, -0.167, 0.119, 0.426, -0.053, 1.310, -0.967, 1.471,
-    0.824, 0.342, -0.738, 0.321, 0.030, 1.383, 1.305, 1.312, -0.186, 0.342, 0.130, -0.046, 0.334, 0.065, -0.439, 0.187]
-LINE_ALPHA = 0.25    # gelu-relu 그림에서 ReLU·GELU 곡선의 불투명도
+    -0.301, 0.094, 0.117, 0.890, -0.320, 1.343, 0.530, -0.018, -0.308, 0.374, -0.319, 0.777, -1.781, 0.849, 0.428, 0.034,
+    -1.458, 0.671, 0.042, -0.760, -0.584, 1.235, -0.323, 1.203, 0.276, 1.155, -1.000, 1.089, 0.314, -0.012, 1.278, 0.874,
+    -0.379, 1.043, 0.369, 0.848, -0.799, -0.269, 0.160, -0.001, -0.577, -0.800, -0.259, -1.407, 1.146, -0.224, 0.683, 0.534,
+    0.101, 0.445, -0.303, -0.548, -0.467, -0.773, -0.122, 0.954, 0.488, 0.010, 0.613, -0.030, 0.611, -0.144, -0.194, -1.012,
+    0.412, 1.327, 0.178, -0.202, -0.207, 0.288, -0.127, 0.380, -0.585, 0.597, 0.185, -0.040, 0.580, -0.957, 0.772, 0.058,
+    -0.270, 0.508, -0.041, -0.253, -0.314, 0.396, -0.305, 1.381, 0.805, 0.948, 0.390, -1.202, -0.086, 0.406, 1.236, 0.303,
+    -0.900, 1.105, -0.019, -0.210, 0.231, -0.075, -0.543, -0.148, -0.654, 1.591, 0.061, -0.615, -0.831, -0.553, -0.552, 0.359,
+    -0.212, 0.542, 0.082, 1.110, -0.455, 0.511, 0.144, 0.623, -1.091, 0.264, -0.749, 1.069, -0.179, 1.154, 0.174, 1.522,
+    0.554, 0.874, 0.922, 0.855, 1.367, 0.789, 0.603, 0.778, -0.777, 0.494, 1.037, -0.421, -0.404, 1.532, -0.620, -0.309,
+    -0.782, -0.141, 0.529, -0.077, 0.837, 0.358, 0.518, 0.620, 0.433, 0.975, -0.380, -0.521, -0.779, 0.492, -0.041, -0.372,
+    0.591, 0.166, 0.170, 0.073, 1.139, 0.400, -0.508, 0.983, -0.185, 0.247, -0.443, 0.173, 0.314, -0.931, -0.339, 0.372,
+    0.157, -0.044, 0.326, 0.735, 0.241, -0.520, 0.126, 1.128, 0.342, 0.410, 0.321, 0.783, 0.467, -0.417, 0.356, 1.878,
+    0.764, -0.881, -0.293, -1.031, 0.681, 0.805, 0.252, -0.707, -0.404, -0.855, 0.707, -0.295, 0.615, -0.014, -0.249, -0.241,
+    -0.298, 0.120, 1.106, 1.256, 0.528, -0.637, 1.400, 0.398, 1.105, -0.244, -1.086, -0.889, -0.091, 0.371, 0.549, 1.045,
+    0.712, 1.072, -0.171, -0.118, -0.545, 0.681, 0.099, -0.415, -0.212, -0.212, 0.090, 0.426, -0.024, 1.358, -1.059, 1.424,
+    0.784, 0.450, -0.641, 0.212, 0.085, 1.483, 1.372, 1.302, -0.252, 0.304, 0.125, -0.004, 0.427, 0.015, -0.533, 0.164]
+LINE_ALPHA = 0.25    # gelu-relu 그림에서 ReLU·GELU 곡선의 농도 (배경색과 섞는 비율)
 
 
 def fig_gelu(T, path):
     gelu = lambda x: 0.5 * x * (1 + math.tanh(math.sqrt(2 / math.pi) * (x + 0.044715 * x ** 3)))   # src/model.py GELU와 같은 식
     after = [gelu(v) for v in FF_HIDDEN]
     neg = [g for v, g in zip(FF_HIDDEN, after) if v < 0]
-    n_neg, n_pos = len(neg), sum(1 for v in FF_HIDDEN if v > 0)                                    # 105, 151
+    n_neg, n_pos = len(neg), sum(1 for v in FF_HIDDEN if v > 0)                                    # 108, 148
     fig = plt.figure(figsize=(9, 5.6), dpi=200, facecolor=T["surface"])
     fig_title(fig, T, 0.04, 0.96, "FeedForward는 4배로 넓힌 값을 {GELU 곡선으로 휘게 한다}")
-    fig.text(0.04, 0.892, 'Smoke 모델(emb_dim = 64)의 첫 블록, "이 영화는"의 token "는". 점 = 첫 Linear 뒤 256칸(4 * emb_dim)의 실제 값',
+    fig.text(0.04, 0.892, 'Smoke 모델(emb_dim = 64)의 첫 블록, "하다가는"의 token "는". 점 = 첫 Linear 뒤 256칸(4 * emb_dim)의 실제 값',
              color=T["ink2"], fontsize=10.5, va="top")
 
     # 윗줄: 입력 → Linear → GELU → Linear → 출력. 크기는 코드의 변수명으로 적는다.
@@ -1030,9 +1037,12 @@ def fig_gelu(T, path):
     ax = fig.add_axes([0.08, 0.11, 0.86, 0.5]); style_axes(ax, T)
     xs = [i / 50 for i in range(-125, 111)]
     ax.axvline(0, color=T["axis"], lw=1); ax.axhline(0, color=T["axis"], lw=1)
-    # 곡선은 옅게, 실제 값인 점은 진하게 그린다 (점이 주인공이다)
-    ax.plot(xs, [max(0.0, v) for v in xs], color=T["s2"], lw=2, alpha=LINE_ALPHA, label="ReLU", solid_capstyle="round")
-    ax.plot(xs, [gelu(v) for v in xs], color=T["s1"], lw=2, alpha=LINE_ALPHA, label="GELU", solid_capstyle="round")
+    # 곡선은 옅게, 실제 값인 점은 진하게 그린다 (점이 주인공이다).
+    # alpha로 옅게 하면 y = 0의 축 선이나 다른 곡선과 겹친 곳만 색이 달라진다. 그래서 배경색과 미리 섞은 불투명 색을 쓴다.
+    bg = matplotlib.colors.to_rgb(T["surface"])
+    faint = lambda key: tuple(b + (c - b) * LINE_ALPHA for b, c in zip(bg, matplotlib.colors.to_rgb(T[key])))
+    ax.plot(xs, [max(0.0, v) for v in xs], color=faint("s2"), lw=2, label="ReLU", solid_capstyle="round", zorder=3)
+    ax.plot(xs, [gelu(v) for v in xs], color=faint("s1"), lw=2, label="GELU", solid_capstyle="round", zorder=4)
     ax.plot(FF_HIDDEN, after, ls="none", marker="o", ms=5, color=T["s1"], mec=T["surface"], mew=0.8, zorder=6)
     ax.text(-1.2, -0.42, f"음수였던 {n_neg}칸: 모두 {min(neg):.3f} ~ 0 사이로 눌린다", color=T["ink"], fontsize=10.5, ha="center", va="top")
     ax.text(2.15, 0.3, f"양수였던 {n_pos}칸: 거의 그대로 지나간다", color=T["ink"], fontsize=10.5, ha="right", va="top")
@@ -1040,7 +1050,7 @@ def fig_gelu(T, path):
     ax.set_xlabel("첫 Linear 뒤의 값 (GELU 입력)", color=T["ink2"], fontsize=10.5); ax.set_ylabel("GELU 뒤의 값", color=T["ink2"], fontsize=10.5)
     leg = ax.legend(loc="upper left", bbox_to_anchor=(0.02, 0.98), ncol=2, frameon=False, fontsize=10.5, handlelength=1.6)
     for t in leg.get_texts():
-        t.set_color(T["ink2"])
+        t.set_color(T["ink"])                        # 곡선이 옅어서 이름은 본문 글자색으로 진하게 (다크에서는 흰색)
     save(fig, T, path)
 
 
@@ -1175,8 +1185,8 @@ def fig_nomask(T, path):
 WHERE = {
     2: ("{Day 2}는 텍스트를 token ID로 바꾸는 {토큰화}를 구현했다", {"tok": "on"}),
     3: ("{Day 3}은 token ID로 {입력·정답 쌍을 만드는 부분}을 구현했다", {"data": "on", "emb": "tint"}),
-    4: ("{Day 4}는 {어텐션 계산(head 하나)}을 구현했다", {"calc": "on", "blk": "tint"}),
-    5: ("{Day 5}는 {마스크드 멀티 헤드 어텐션}을 구현했다", {"att": "on", "calc": "tint", "blk": "tint"}),
+    4: ("{Day 4}는 {어텐션 계산(head 하나)}을 구현했다", {"blk": "on"}),
+    5: ("{Day 5}는 {마스크드 멀티 헤드 어텐션}을 구현했다", {"blk": "on"}),
     6: ("{Day 6}은 {층 정규화, 피드 포워드, 숏컷}으로 블록을 조립했다",
         {"blk": "on", "n1": "on", "n2": "on", "ff": "on", "add1": "on", "add2": "on"}),
     7: ("{Day 7}은 부품을 이어 {logits를 만들고 loss와 생성}에 썼다",
@@ -1185,32 +1195,58 @@ WHERE = {
 }
 
 
+# 위치 그림의 스타일: 상자는 테두리 없이 색으로만 구분한다. 그림 바탕은 페이지 배경색(surface)이고,
+# "이번 Day에 구현한 부분의 안쪽" 블록만 옅은 회색(panel)으로 깐다.
+# 보통 상자는 바탕과 반대 색이다: 흰 바탕 위에서는 옅은 회색, 회색 블록 위에서는 바탕색.
+# 다크는 색 차이가 작아서 보통 상자와 블록에 가는 선(edge)을 더한다.
+SOFT = {"light": dict(edge=None, line="#a3adb8"), "dark": dict(edge="#30363d", line="#6e7681")}
+
+
 def make_where(day):
     main, st = WHERE[day]
 
     def fig_where(T, path):
-        W, H = 23.0, 9.1
+        S = SOFT["dark" if T is THEMES["dark"] else "light"]
+        E = 1.6                                            # 아래 줄 블록을 세로로 늘린 만큼 (글자 사이를 넓히려고 키웠다)
+        W, H = 23.0, 9.1 + E
         fig, ax = canvas(T, 9, 9 * H / W, (0, W), (0, H))
-        title(ax, T, 0.5, 8.7, main, "GPT 모델 구조에서의 위치.  아래 줄은 트랜스포머 블록 하나의 안쪽")
+        title(ax, T, 0.5, 8.7 + E, main, "GPT 모델 구조에서의 위치.  아래 줄은 이번 Day에 구현한 부분의 안쪽")
 
-        def node(key, x, y, w, h, name, code=None, fs=10.5):
+        def rbox(x, y, w, h, fc, r=0.12, z=1.0, ec="none", lw=0):
+            ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle=f"round,pad=0,rounding_size={r}", fc=fc, ec=ec, lw=lw, zorder=z))
+
+        def plain(x, y, w, h, r=0.12, z=0.3, on_block=False):
+            """보통 상자. 흰 바탕 위에서는 옅은 회색(panel), 회색 블록 위에서는 바탕색(surface)으로 칠한다."""
+            rbox(x, y, w, h, T["surface"] if on_block else T["panel"], r, z, ec=S["edge"] or "none", lw=1 if S["edge"] else 0)
+
+        def node(key, x, y, w, h, name, code=None, fs=10.5, z=0.3):
             s = st.get(key)
-            fc, ec, tc, cc = {"on": (T["s1"], T["s1"], T["on_s1"], T["on_s1"]),
-                              "tint": (T["tint"], T["tint"], T["ink"], T["ink2"])}.get(
-                                  s, (T["box"], T["axis"], T["ink"], T["ink2"]))
-            box(ax, x, y, w, h, fc, ec)
-            if code:
-                ax.text(x + w / 2, y + h * 0.66, name, color=tc, fontsize=fs, ha="center", va="center", fontweight="bold")
-                ax.text(x + w / 2, y + h * 0.27, code, color=cc, fontsize=9.5, ha="center", va="center")
+            tc, cc = (T["on_s1"], T["on_s1"]) if s == "on" else (T["ink"], T["ink2"])
+            if s in ("on", "tint"):
+                rbox(x, y, w, h, T["s1"] if s == "on" else T["tint"], z=z + 0.7)
             else:
-                ax.text(x + w / 2, y + h / 2, name, color=tc, fontsize=fs, ha="center", va="center", fontweight="bold")
+                plain(x, y, w, h, z=z)
+            if code:
+                ax.text(x + w / 2, y + h * 0.66, name, color=tc, fontsize=fs, ha="center", va="center", fontweight="bold", zorder=3)
+                ax.text(x + w / 2, y + h * 0.27, code, color=cc, fontsize=9.5, ha="center", va="center", zorder=3)
+            else:
+                ax.text(x + w / 2, y + h / 2, name, color=tc, fontsize=fs, ha="center", va="center", fontweight="bold", zorder=3)
 
-        def arrow(x1, y1, x2, y2, col=None, lw=1.2):
-            ax.annotate("", xy=(x2, y2), xytext=(x1, y1),
-                        arrowprops=dict(arrowstyle="-|>", color=col or T["ink2"], lw=lw, shrinkA=0, shrinkB=0, mutation_scale=9))
+        def arrow(x1, y1, x2, y2, col=None, lw=1.2, cs="arc3,rad=0"):
+            ax.add_patch(FancyArrowPatch((x1, y1), (x2, y2), arrowstyle="-|>", mutation_scale=9, color=col or S["line"], lw=lw,
+                                         connectionstyle=cs, shrinkA=0, shrinkB=0, zorder=2.5))
+
+        def pill_w(text):
+            return 0.46 + 0.21 * len(text) + 0.13 * sum(1 for c in text if "가" <= c <= "힣")
+
+        def pill(xc, yc, text, fc, tc):
+            """연결선 위에 얹는 알약 모양 이름표."""
+            w = pill_w(text)
+            rbox(xc - w / 2, yc - 0.3, w, 0.6, fc, r=0.3, z=4)
+            ax.text(xc, yc, text, color=tc, fontsize=9.5, ha="center", va="center", fontweight="bold", zorder=5)
 
         # 윗줄: 전체 흐름
-        y1, h1, gap = 5.6, 1.25, 0.32
+        y1, h1, gap = 5.6 + E, 1.25, 0.32
         top = [("text", 1.4, "텍스트", "str"), ("tok", 2.5, "토큰화", "BPETokenizer"),
                ("data", 2.6, "입력·정답 쌍", "GPTDatasetV1"), ("emb", 3.6, "임베딩", "tok_emb + pos_emb"),
                ("blk", 2.8, "블록 × N", "trf_blocks"), ("fnorm", 2.3, "최종 정규화", "final_norm"),
@@ -1224,43 +1260,172 @@ def make_where(day):
                 arrow(x - gap + 0.03, y1 + h1 / 2, x - 0.03, y1 + h1 / 2)
             x += w + gap
 
-        # 아랫줄: 블록 하나의 안쪽
-        fx0, fx1, fy0, fy1 = 1.6, 21.4, 1.15, 4.8
-        ax.add_patch(FancyBboxPatch((fx0, fy0), fx1 - fx0, fy1 - fy0, boxstyle="round,pad=0,rounding_size=0.15",
-                                    fc=T["surface"], ec=T["axis"], lw=1.2))
-        bx, bw = pos["blk"]
-        ax.plot([bx, fx0 + 0.15], [y1, fy1], color=T["axis"], lw=1)
-        ax.plot([bx + bw, fx1 - 0.15], [y1, fy1], color=T["axis"], lw=1)
-        ax.text(fx0 + 0.35, fy1 - 0.38, "트랜스포머 블록 하나", color=T["ink2"], fontsize=9.5, ha="left", va="center")
-        ym, hb = 2.6, 1.25
-        node("n1", 3.0, ym - hb / 2, 2.6, hb, "층 정규화", "norm1")
-        # 어텐션: 바깥 상자(멀티 헤드) 안에 계산 상자(head 하나)
-        s_att = st.get("att")
-        afc, aec, atc = (T["s1"], T["s1"], T["on_s1"]) if s_att == "on" else (T["box"], T["axis"], T["ink"])
-        box(ax, 6.2, 1.5, 5.4, 2.2, afc, aec)
-        ax.text(6.2 + 2.7, 3.33, "마스크드 멀티 헤드 어텐션", color=atc, fontsize=10.5, ha="center", va="center", fontweight="bold")
-        node("calc", 6.55, 1.72, 4.7, 1.2, "어텐션 계산", "head 하나: score → softmax")
-        node("n2", 13.7, ym - hb / 2, 2.6, hb, "층 정규화", "norm2")
-        node("ff", 16.9, ym - hb / 2, 2.9, hb, "피드 포워드", "ff")
-        on = st.get("add1") == "on"
-        lc, llw = (T["s1"], 2) if on else (T["ink2"], 1.2)
-        for cx in (12.5, 20.6):
-            ax.add_patch(Circle((cx, ym), 0.36, fc=T["s1"] if on else T["box"], ec=T["s1"] if on else T["axis"], lw=1.2, zorder=3))
-            ax.text(cx, ym, "+", color=T["on_s1"] if on else T["ink"], fontsize=11, ha="center", va="center", fontweight="bold", zorder=4)
-        ys = 4.05
-        for xb, xa in ((2.3, 12.5), (13.25, 20.6)):
-            ax.plot([xb, xb, xa], [ym, ys, ys], color=lc, lw=llw, solid_capstyle="round", solid_joinstyle="round")
-            arrow(xa, ys, xa, ym + 0.38, col=lc, lw=llw)
-            ax.text((xb + xa) / 2, ys + 0.26, "숏컷", color=T["ink2"], fontsize=9.5, ha="center", va="center")
-        arrow(fx0, ym, 2.97, ym); arrow(5.6, ym, 6.17, ym); arrow(11.6, ym, 12.12, ym)
-        arrow(12.86, ym, 13.67, ym); arrow(16.3, ym, 16.87, ym); arrow(19.8, ym, 20.22, ym)
-        ax.plot([20.96, fx1], [ym, ym], color=T["ink2"], lw=1.2)
+        # 아랫줄: 이번 Day에 구현한 부분의 안쪽을 담은 옅은 회색 블록. 윗줄에서 이번 Day의 상자와 선으로 잇는다.
+        # 블록 안의 보통 상자는 바탕색(surface)으로 칠한다.
+        # 예시 값의 출처: Day 2는 과제 문서의 "aaabdaaabac"(노트북 셀 9), Day 3은 과제 문서의 [10, 11, 12, 13, 14],
+        # Day 8은 tests/test_finetune.py의 test_uses_last_non_pad_position(token 5, 6, 7 뒤에 pad)이다.
+        fx0, fx1, fy0, fy1 = 1.6, 21.4, 1.15, 4.8 + E
+        ka, kb = {2: ("tok", "tok"), 3: ("data", "data"), 4: ("blk", "blk"), 5: ("blk", "blk"), 6: ("blk", "blk"),
+                  7: ("head", "use"), 8: ("head", "head")}[day]
+        ax.plot([pos[ka][0], fx0 + 0.3], [y1, fy1], color=S["line"], lw=1, zorder=0.15)
+        ax.plot([pos[kb][0] + pos[kb][1], fx1 - 0.3], [y1, fy1], color=S["line"], lw=1, zorder=0.15)
+        rbox(fx0, fy0, fx1 - fx0, fy1 - fy0, T["panel"], r=0.25, z=0.3, ec=S["edge"] or "none", lw=1 if S["edge"] else 0)
+
+        def label(text):
+            ax.text(fx0 + 0.5, fy1 - 0.55, text, color=T["ink2"], fontsize=10, ha="left", va="center", zorder=3)
+
+        def note(x, y, text, **kw):
+            ax.text(x, y, text, color=T["ink2"], fontsize=10, va="center", zorder=3, **kw)
+
+        def chip(x, y, w, h, name, sub=None, kind="op"):
+            fc, tc = {"op": (T["tint"], T["ink"]), "plain": (T["surface"], T["ink"]), "on": (T["s1"], T["on_s1"])}[kind]
+            rbox(x, y, w, h, fc)
+            ax.text(x + w / 2, y + h * (0.66 if sub else 0.5), name, color=tc, fontsize=10.5, ha="center", va="center", fontweight="bold", zorder=3)
+            if sub:
+                ax.text(x + w / 2, y + h * 0.28, sub, color=tc if kind == "on" else T["ink2"], fontsize=10, ha="center", va="center", zorder=3)
+
+        def cell(x, y, w, h, fc, text, tc, bold=False, r=0.1):
+            rbox(x, y, w, h, fc, r=r)
+            ax.text(x + w / 2, y + h / 2, text, color=tc, fontsize=10.5, ha="center", va="center", fontweight="bold" if bold else "normal", zorder=3)
+
+        def cells(x, y, vals, cw, ch, fc, tc, bold=False, cg=0.08):
+            for j, v in enumerate(vals):
+                cell(x + j * (cw + cg), y, cw, ch, fc, str(v), tc, bold)
+
+        def dot(x, y):
+            ax.add_patch(Circle((x, y), 0.11, fc=T["s1"], ec="none", zorder=5))
+
+        def conn(x1, y1, x2, y2, text=None, rad=0.0, at=0.5, dy=0.0):
+            """이번 Day의 흐름을 나타내는 파란 연결선. 시작에 점을 찍고, text가 있으면 선 위에 이름표를 얹는다."""
+            dot(x1, y1)
+            arrow(x1, y1, x2, y2, col=T["s1"], lw=1.6, cs=f"arc3,rad={rad}")
+            if text:
+                pill(x1 + (x2 - x1) * at, y1 + (y2 - y1) * at + dy, text, T["s1"], T["on_s1"])
+
+        def result(x, yc, text, w, tail=None):
+            """흐름의 끝에 놓는 둥근 결과 칩."""
+            rbox(x, yc - 0.42, w, 0.84, T["surface"], r=0.42)
+            ax.text(x + w / 2, yc, text, color=T["ink"], fontsize=10.5, ha="center", va="center", fontweight="bold", zorder=3)
+            if tail:
+                note(x + w + 0.25, yc, tail)
+
+        def pipeline(x1, x2, yc, steps):
+            """연결선 하나 위에 단계 이름표를 차례로 얹는다. steps = (이름, 설명, 이번 Day의 것인가).
+            설명은 이름표의 위·아래에 번갈아 적어서 옆 설명과 겹치지 않게 한다."""
+            conn(x1, yc, x2, yc)
+            ws = [pill_w(name) for name, _, _ in steps]
+            g = (x2 - 0.25 - x1 - 0.25 - sum(ws)) / (len(steps) + 1)
+            x = x1 + 0.25 + g
+            for i, ((name, sub, mine), w) in enumerate(zip(steps, ws)):
+                pill(x + w / 2, yc, name, T["s1"] if mine else T["tint"], T["on_s1"] if mine else T["ink"])
+                note(x + w / 2, yc + (-0.85 if i % 2 == 0 else 0.85), sub, ha="center")
+                x += w + g
+
+        YC = (fy0 + fy1 - 0.7) / 2                           # 블록 안에서 내용이 놓이는 세로 가운데 (위쪽 0.7은 블록 이름 줄)
+        if day == 2:
+            label('BPETokenizer.train: 가장 자주 붙어 나온 쌍을 새 token으로 합친다  (예: "aaabdaaabac")')
+            ch = 0.8
+            ym = YC + 0.15 - ch / 2
+            note(2.4, ym + ch + 0.5, "byte 11개")
+            cells(2.4, ym, list("aaabdaaabac"), 0.6, ch, T["surface"], T["ink"])
+            conn(10.1, ym + ch / 2, 12.8, ym + ch / 2, "3번 병합")
+            x = 13.05
+            note(x, ym + ch + 0.5, "token 5개")
+            for piece, tid, w in (("aaab", 262, 1.7), ("d", 104, 0.8), ("aaab", 262, 1.7), ("a", 101, 0.8), ("c", 103, 0.8)):
+                merged = len(piece) > 1
+                cell(x, ym, w, ch, T["s1"] if merged else T["surface"], piece, T["on_s1"] if merged else T["ink"], bold=merged)
+                ax.text(x + w / 2, ym - 0.42, str(tid), color=T["ink2"], fontsize=9.5, ha="center", va="center", zorder=3)
+                x += w + 0.08
+            note(2.4, fy0 + 0.75, "병합 순서:  260 = aa  →  261 = ab  →  262 = aaab")
+        elif day == 3:
+            label("GPTDatasetV1의 슬라이딩 윈도  (max_length = 3, stride = 1)")
+            cw, ch, rg, gg = 0.95, 0.64, 0.14, 0.75               # 칸 너비·높이, input과 target 줄 사이, 두 쌍 사이
+            ids = [10, 11, 12, 13, 14]
+            ys = YC - ch / 2
+            note(2.4, ys + ch + 0.5, "token IDs")
+            cells(2.4, ys, ids, cw, ch, T["surface"], T["ink"])
+            x0 = 13.0
+            gh = 2 * ch + rg                                    # 한 쌍의 높이
+            for k, sign in enumerate((1, -1)):
+                gc = YC + sign * (gh + gg) / 2                  # 이 쌍의 세로 가운데
+                yi, yt = gc + rg / 2, gc - rg / 2 - ch          # input 줄, target 줄의 아래쪽
+                conn(7.75, YC, x0 - 1.6, gc, f"시작 {k}", rad=-0.25 * sign, at=0.55, dy=0.18 * sign)
+                note(x0 - 0.25, yi + ch / 2, "input", ha="right")
+                note(x0 - 0.25, yt + ch / 2, "target", ha="right")
+                cells(x0, yi, ids[k:k + 3], cw, ch, T["s1"], T["on_s1"], bold=True)
+                cells(x0, yt, ids[k + 1:k + 4], cw, ch, T["s2"], T["on_s1"], bold=True)
+            note(16.8, YC, "target은 input을 한 칸 민 것")
+        elif day == 4:
+            label("scaled_dot_product_attention: 블록 안에서 head 하나가 하는 계산")
+            chip(2.3, YC - 0.65, 2.9, 1.3, "Q · K · V", "(B, T, D)", "plain")
+            pipeline(5.2, 17.25, YC, [("score", "Q @ K 전치", True), ("mask", "미래 칸을 -inf로", True), ("scaling", "sqrt(D)로 나눔", True),
+                                      ("softmax", "행의 합 1", True), ("가중합", "weight @ V", True)])
+            result(17.4, YC, "context_vec", 2.9)
+        elif day == 5:
+            label("MultiHeadAttention.forward: head로 나누고, 계산하고, 다시 합친다")
+            chip(2.1, YC - 0.65, 2.6, 1.3, "입력 x", "(B, T, d_in)", "plain")
+            pipeline(4.7, 17.85, YC, [("Q·K·V", "Linear 세 개", True), ("head 분리", "view → transpose", True), ("Day 4", "Day 4 함수를 head마다", False),
+                                      ("head 결합", "transpose → contiguous → view", True), ("out_proj", "결과를 섞는다", True)])
+            result(18.0, YC, "context_vec", 2.9)
+        elif day == 6:
+            label("트랜스포머 블록 하나")
+            ym, hb = YC - 0.35, 1.3
+            node("n1", 3.0, ym - hb / 2, 2.6, hb, "층 정규화", "norm1")
+            # 어텐션: 바깥 상자(멀티 헤드) 안에 계산 상자(head 하나). 이 Day에 구현한 부분이 아니라 보통 상자로 둔다.
+            rbox(6.2, ym - 1.15, 5.4, 2.5, T["surface"])
+            ax.text(6.2 + 2.7, ym + 0.93, "마스크드 멀티 헤드 어텐션", color=T["ink"], fontsize=10.5, ha="center", va="center", fontweight="bold", zorder=3)
+            node("calc", 6.55, ym - 0.9, 4.7, 1.3, "어텐션 계산", "head 하나: score → softmax", z=1.5)
+            node("n2", 13.7, ym - hb / 2, 2.6, hb, "층 정규화", "norm2")
+            node("ff", 16.9, ym - hb / 2, 2.9, hb, "피드 포워드", "ff")
+            for cx in (12.5, 20.6):
+                ax.add_patch(Circle((cx, ym), 0.36, fc=T["s1"], ec="none", zorder=3))
+                ax.text(cx, ym, "+", color=T["on_s1"], fontsize=11, ha="center", va="center", fontweight="bold", zorder=4)
+            ys = ym + 2.05                                      # 숏컷 선의 높이
+            for xb, xa in ((2.3, 12.5), (13.25, 20.6)):
+                dot(xb, ym)                                  # 숏컷이 갈라지는 곳
+                ax.plot([xb, xb, xa], [ym, ys, ys], color=T["s1"], lw=1.6, solid_capstyle="round", solid_joinstyle="round", zorder=2.5)
+                arrow(xa, ys, xa, ym + 0.38, col=T["s1"], lw=1.6)
+                pill((xb + xa) / 2, ys, "숏컷", T["s1"], T["on_s1"])
+            arrow(fx0, ym, 2.97, ym); arrow(5.6, ym, 6.17, ym); arrow(11.6, ym, 12.12, ym)
+            arrow(12.86, ym, 13.67, ym); arrow(16.3, ym, 16.87, ym); arrow(19.8, ym, 20.22, ym)
+            ax.plot([20.96, fx1], [ym, ym], color=S["line"], lw=1.2, zorder=2.5)
+        elif day == 7:
+            label("GPTModel.forward가 만든 logits를 두 곳에 쓴다")
+            chip(2.5, YC - 0.7, 3.7, 1.4, "logits", "(B, T, vocab_size)", "plain")
+            for sign, where, name, sub, res, rw, tail in ((1, "모든 위치", "calc_loss_batch", "cross entropy", "loss", 1.5, "숫자 하나"),
+                                                          (-1, "마지막 위치", "generate_text_simple", "argmax", "새 token", 2.3, "뒤에 붙여 다시 입력")):
+                yy = YC + sign * 1.1
+                conn(6.2, YC, 9.55, yy, where, rad=-0.28 * sign, at=0.507, dy=0.2 * sign)
+                chip(9.6, yy - 0.65, 4.8, 1.3, name, sub)
+                arrow(14.55, yy, 15.65, yy)
+                result(15.75, yy, res, rw, tail)
+        elif day == 8:
+            label("분류용으로 바꾼 두 곳")
+            h = 1.3
+            y = YC - 0.1 - h / 2
+            yh = YC + 1.72                                      # 두 함수 이름을 적는 줄 (아래 이름표와 겹치지 않게 위로 올렸다)
+            note(2.4, yh, "prepare_for_classification")
+            chip(2.4, y, 4.3, h, "out_head", "emb_dim → vocab_size", "plain")
+            conn(6.9, y + h / 2, 8.75, y + h / 2, "교체", at=0.47)
+            chip(8.85, y, 4.5, h, "새 out_head", "emb_dim → num_classes", "on")
+            note(2.4, fy0 + 0.6, "새 out_head, 마지막 블록, final_norm만 학습한다")
+            xr, ch = 14.1, 0.9
+            yr = YC - 0.525 - ch / 2
+            note(xr, yh, "last_token_logits")
+            for j, v in enumerate(["5", "6", "7", "pad", "pad"]):
+                last = j == 2
+                cell(xr + j * 1.33, yr, 1.25, ch, T["s1"] if last else T["surface"], v,
+                     T["on_s1"] if last else (T["ink2"] if v == "pad" else T["ink"]), bold=last)
+            xc = xr + 2 * 1.33 + 0.625
+            pill(xc, yr + ch + 0.72, "마지막 non-pad", T["s1"], T["on_s1"])
+            arrow(xc, yr + ch + 0.41, xc, yr + ch + 0.05, col=T["s1"], lw=1.6)
+            note(xr, fy0 + 0.6, "문장마다 이 위치의 logits만 쓴다")
 
         # 범례
         lx, ly = 0.5, 0.5
         for fc, lab in [(T["s1"], "이번 Day에 구현한 부분"), (T["tint"], "관련된 부분")]:
-            box(ax, lx, ly - 0.2, 0.55, 0.4, fc, fc)
-            ax.text(lx + 0.75, ly, lab, color=T["ink2"], fontsize=9.5, va="center")
+            rbox(lx, ly - 0.2, 0.55, 0.4, fc, r=0.1)
+            ax.text(lx + 0.75, ly, lab, color=T["ink2"], fontsize=9.5, va="center", zorder=3)
             lx += 5.2
         save(fig, T, path)
 
@@ -1382,14 +1547,14 @@ def fig_test3(T, path):
     ax.text(x0, 8.05, "token ID", color=T["ink2"], fontsize=9.5, va="center")
     for i in range(33):
         last = i == 32
-        box(ax, x0 + i * st, 7.1, st - 0.06, 0.6, T["surface"] if last else T["box"], T["s2"] if last else T["axis"],
-            str(i), T["ink"], 7.5, lw=2 if last else 1)
+        box(ax, x0 + i * st, 7.1, st - 0.06, 0.6, T["s2"] if last else T["box"], T["s2"] if last else T["axis"],
+            str(i), T["on_s1"] if last else T["ink"], 7.5, lw=1, bold=last)     # 32는 target 블록과 같은 배경색
     for k in range(4):                                   # E12: input 8k ~ 8k+7, target 8k+1 ~ 8k+8
         yi = 6.05 - k * 1.12
         box(ax, x0 + 8 * k * st, yi, 8 * st - 0.06, 0.44, T["s1"], T["s1"],
             f"샘플 {k}  input {8 * k}~{8 * k + 7}", T["on_s1"], 9.5, bold=True)
-        box(ax, x0 + (8 * k + 1) * st, yi - 0.52, 8 * st - 0.06, 0.44, T["surface"], T["s2"],
-            f"target {8 * k + 1}~{8 * k + 8}", T["ink"], 9.5, lw=2)
+        box(ax, x0 + (8 * k + 1) * st, yi - 0.52, 8 * st - 0.06, 0.44, T["s2"], T["s2"],     # input 블록처럼 배경을 칠한다
+            f"target {8 * k + 1}~{8 * k + 8}", T["on_s1"], 9.5, bold=True)
     ax.text(x0, 2.95, "다음 시작 위치 32에는 input 8개를 채울 token이 없다.", color=T["ink2"], fontsize=10, va="center")
     ax.text(x0, 2.45, "token 32는 마지막 target으로만 쓰인다.", color=T["ink2"], fontsize=10, va="center")
     check_line(ax, T, 0.5, 0.85, 17.0, "샘플 수 = 4,  마지막 target의 끝 = 32", "4개,  32  →  통과")
