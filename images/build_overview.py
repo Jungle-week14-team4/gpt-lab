@@ -3,7 +3,8 @@
 실행: python images/build_overview.py <출력 폴더>
   → overview-flow.html, overview-flow-dark.html (SVG가 들어 있는 HTML)
 PNG는 이 HTML의 SVG를 브라우저(헤드리스 Chrome, 2배 해상도)로 캡처해 만든다.
-가장자리 테두리는 SVG에 들어 있다. 테두리를 넣기 전에 캡처한 PNG에는 다시 캡처하지 않고 같은 값의 테두리만 덧그렸다.
+가장자리 테두리와 위·아래 여백(50px)은 SVG의 viewBox에 들어 있다. 이 둘을 넣기 전에 캡처한 PNG는 다시 캡처하지 않고,
+같은 값으로 위·아래를 자르고 테두리를 덧그렸다(그래서 지금 PNG는 1520 × 810이다).
 """
 import sys, unicodedata, pathlib
 
@@ -26,6 +27,8 @@ def up4(v):
     return int(-(-v // 4) * 4)
 
 W, H = 760, 416
+# 보이는 세로 범위. 내용(위 44, 아래 399)의 위·아래에 25단위(PNG 50px)씩만 남긴다. make_figs.py의 PAD_PX와 같은 여백이다.
+VY, VH = 19, 405
 NW, NH = 184, 60
 COLX = [40, 288, 536]
 ROWY = [64, 160, 256]
@@ -53,16 +56,16 @@ def build(mode):
     slug = "overview-flow" if mode == "light" else "overview-flow-dark"
     o = []
     add = o.append
-    add(f'<svg viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="{slug}-title {slug}-desc">')
+    add(f'<svg viewBox="0 {VY} {W} {VH}" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="{slug}-title {slug}-desc">')
     add(f'<title id="{slug}-title">mini GPT 전체 흐름</title>')
     add(f'<desc id="{slug}-desc">텍스트가 BPE token ID와 input·target 쌍이 되고, embedding과 TransformerBlock을 지나 logits가 된 뒤 loss, 생성, 분류 세 곳에 쓰이는 흐름.</desc>')
     add('<defs>')
     for mid, col in (("arrow", S["muted"]), ("arrow-accent", S["accent"]), ("arrow-link", S["accent"])):
         add(f'<marker id="{mid}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="{col}"/></marker>')
     add('</defs>')
-    add(f'<rect width="100%" height="100%" fill="{S["paper"]}"/>')
+    add(f'<rect x="0" y="{VY}" width="{W}" height="{VH}" fill="{S["paper"]}"/>')
     # 가장자리의 회색 테두리. make_figs.py의 frame()과 같은 색·굵기·모서리다(PNG 1520px 기준 2.2px, 반지름 14px).
-    add(f'<rect x="1.2" y="1.2" width="{W - 2.4}" height="{H - 2.4}" rx="7" fill="none" stroke="{S["frame"]}" stroke-width="1.1"/>')
+    add(f'<rect x="1.2" y="{VY + 1.2}" width="{W - 2.4}" height="{VH - 2.4}" rx="7" fill="none" stroke="{S["frame"]}" stroke-width="1.1"/>')
 
     # column eyebrows
     for x, lab in zip(COLX, ("DATA", "MODEL", "USE")):

@@ -27,6 +27,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
 from matplotlib.patches import FancyBboxPatch, Rectangle, Circle, FancyArrowPatch
+from matplotlib.transforms import Affine2D, Bbox
+import numpy as np
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
 ONLY = sys.argv[2:]          # 그림 이름을 주면 그 그림만 다시 만든다 (예: last-nonpad freeze-params)
@@ -60,20 +62,38 @@ def canvas(T, w, h, xlim, ylim):
     return fig, ax
 
 
-def frame(fig, T):
-    """그림 가장자리에 회색 테두리를 그린다. GitHub은 Markdown의 img에 테두리를 줄 수 없어서 PNG 안에 그린다.
+PAD_PX = 50          # 내용 위·아래에 남기는 여백 (PNG px. 폭 1800px 기준이고 문서에서는 절반쯤으로 보인다)
+
+
+def content_box(fig, T):
+    """그림을 한 번 그려 배경색이 아닌 픽셀이 있는 세로 범위를 재고, 그 위·아래에 PAD_PX만 남긴 저장 범위를 돌려준다(인치).
+    그림마다 캔버스 높이를 따로 잡아서 위·아래 여백이 21~132px로 달랐다. 저장할 때 여기서 한 번에 맞춘다.
+    폭은 그대로 두고 높이만 바뀐다. 내용이 가장자리에 더 가까웠던 그림은 범위가 그림 밖으로 조금 넓어진다."""
+    fig.canvas.draw()
+    buf = np.asarray(fig.canvas.buffer_rgba())[..., :3].astype(int)
+    bg = np.round(np.array(matplotlib.colors.to_rgb(T["surface"])) * 255).astype(int)
+    rows = np.where((buf != bg).any(axis=(1, 2)))[0]
+    h, top, bottom = buf.shape[0], rows[0], rows[-1]
+    return Bbox([[0, (h - bottom - 1 - PAD_PX) / fig.dpi], [fig.get_figwidth(), (h - top + PAD_PX) / fig.dpi]])
+
+
+def frame(fig, T, area):
+    """저장 범위 area(인치)의 가장자리에 회색 테두리를 그린다. GitHub은 Markdown의 img에 테두리를 줄 수 없어서 PNG 안에 그린다.
     색은 GitHub이 표·접는 상자에 쓰는 테두리 회색(라이트 #d1d9e0, 다크 #3d444d)이라 문서의 다른 선과 같아 보인다.
-    좌표는 인치다. 선이 잘리지 않게 0.012인치 안쪽에 그리고, 모서리는 GitHub 코드 상자와 비슷하게 둥글린다."""
+    선이 잘리지 않게 0.012인치 안쪽에 그리고, 모서리는 GitHub 코드 상자와 비슷하게 둥글린다.
+    좌표는 인치인데 transFigure를 거치게 했다. savefig가 범위를 자를 때 transFigure를 옮기므로 테두리도 같이 옮겨진다."""
     w, h = fig.get_size_inches()
     pad = 0.012
-    fig.add_artist(FancyBboxPatch((pad, pad), w - 2 * pad, h - 2 * pad, boxstyle="round,pad=0,rounding_size=0.07",
-                                  transform=fig.dpi_scale_trans, fc="none", ec=T["frame"], lw=0.8))
+    fig.add_artist(FancyBboxPatch((area.x0 + pad, area.y0 + pad), area.width - 2 * pad, area.height - 2 * pad,
+                                  boxstyle="round,pad=0,rounding_size=0.07", fc="none", ec=T["frame"], lw=0.8,
+                                  transform=Affine2D().scale(1 / w, 1 / h) + fig.transFigure))
 
 
 def save(fig, T, path):
-    """테두리를 그리고 저장한다. 그림 함수는 모두 이것으로 끝난다(글자 옆에 붙는 day-bar만 예외)."""
-    frame(fig, T)
-    fig.savefig(path, facecolor=T["surface"]); plt.close(fig)
+    """위·아래 여백을 맞추고 테두리를 그려 저장한다. 그림 함수는 모두 이것으로 끝난다(글자 옆에 붙는 day-bar만 예외)."""
+    area = content_box(fig, T)
+    frame(fig, T, area)
+    fig.savefig(path, facecolor=T["surface"], bbox_inches=area); plt.close(fig)
 
 
 def _title_text(text_fn, fig, px_per_unit, T, x, y, main):
