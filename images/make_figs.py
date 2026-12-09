@@ -22,6 +22,9 @@
   - 수치 없음(Day 제목 앞에 붙이는 계열 색 막대): day-bar
   - 수치 없음(src/configs.py의 Smoke 설정 emb_dim 64, n_heads 4로 그린 구조): head-concat
   - images/experiments.py의 출력 E11~E16(tests/의 테스트 하나와 같은 입력을 src/ 코드에 넣은 값): test-day3 ~ test-day8
+  - gpt-lab.ipynb(커밋 fdde738) 셀 40, 47, 50의 출력, 팀원 REPORT 4.1절(sylee 브랜치, 커밋 221372a)의 MPS 결과,
+    팀원 REPORT 4절(Jun 브랜치, 커밋 92ad2c2)의 CUDA 결과: env-diff
+  - images/basic_gpu_run_output.txt(노트북 셀 52를 GPU로 10 epoch 실행한 출력): basic-10epoch
 
 실행: python images/make_figs.py images                 (저장소 맨 위에서, 전부 다시 만듦)
       python images/make_figs.py images last-nonpad     (이름을 준 그림만 다시 만듦)
@@ -1785,6 +1788,121 @@ def fig_trainstep(T, path):
 
 
 FIGS["train-step"] = fig_trainstep
+
+
+# ---------- 21. 실행 환경 비교 (CPU vs MPS) ----------
+# 내 값은 gpt-lab.ipynb(커밋 fdde738) 셀 40(Smoke), 47(Smoke 분류), 50(Light 분류)의 출력이다.
+# MPS 값은 팀원 REPORT 4.1절(sylee 브랜치, 커밋 221372a), CUDA 값은 팀원 REPORT 4절(Jun 브랜치, 커밋 92ad2c2)이다. 노드 양식은 where-day6과 같다.
+def fig_envdiff(T, path):
+    fig, ax = canvas(T, 9, 5.0, (0, 18), (0.2, 10.2))
+    title(ax, T, 0.5, 9.8, "seed가 같아도 {dropout이 장치 난수를 쓰면} 결과가 갈린다",
+          "같은 seed 42 · 같은 config.  나: Windows CPU,  팀원: macOS MPS · Windows CUDA")
+    S = SOFT["dark" if T is THEMES["dark"] else "light"]
+    K = 18 / 23
+
+    def rbox(x, y, w, hh, fc, r=0.12, z=1.0):
+        ax.add_patch(FancyBboxPatch((x, y), w, hh, boxstyle=f"round,pad=0,rounding_size={r}", fc=fc,
+                                    ec=S["edge"] or "none", lw=1 if S["edge"] and fc == T["panel"] else 0, zorder=z))
+
+    def arrow(x1, y1, x2, y2):
+        ax.add_patch(FancyArrowPatch((x1, y1), (x2, y2), arrowstyle="-|>", mutation_scale=9, color=S["line"], lw=1.2,
+                                     shrinkA=0, shrinkB=0, zorder=2.5))
+
+    def pill(xc, yc, text):
+        w = (0.46 + 0.21 * len(text) + 0.13 * sum(1 for c in text if "가" <= c <= "힣")) * K
+        rbox(xc - w / 2, yc - 0.3 * K, w, 0.6 * K, T["s1"], r=0.3 * K, z=4)
+        ax.text(xc, yc, text, color=T["on_s1"], fontsize=9.5, ha="center", va="center", fontweight="bold", zorder=5)
+
+    def node(x, yc, w, name, sub, fc=None):
+        h = 1.15
+        rbox(x, yc - h / 2, w, h, fc or T["panel"])
+        tc, sc = (T["on_s1"], T["on_s1"]) if fc else (T["ink"], T["ink2"])
+        ax.text(x + w / 2, yc + 0.22, name, color=tc, fontsize=10.5, ha="center", va="center", fontweight="bold", zorder=3)
+        ax.text(x + w / 2, yc - 0.25, sub, color=sc, fontsize=9.5, ha="center", va="center", zorder=3)
+
+    def branch(x, y):                                                          # 갈라지는 곳의 파란 점
+        ax.add_patch(Circle((x, y), 0.11 * K, fc=T["s1"], ec="none", zorder=5))
+
+    ym, ya, yb = 5.2, 7.2, 3.2
+    rbox(0.5, ym - 0.575, 2.4, 1.15, T["panel"])
+    ax.text(1.7, ym, "set_seed(42)", color=T["ink"], fontsize=10.5, ha="center", va="center", fontweight="bold", zorder=3)
+    xb = 3.25
+    branch(xb, ym)
+    for y in (ya, yb):
+        ax.plot([2.9, xb, xb, 4.2], [ym, ym, y, y], color=S["line"], lw=1.2, solid_joinstyle="round", zorder=2)
+    # 위 갈래: Smoke (세 장치가 같다)
+    pill(4.95, ya, "drop_rate 0.0"); arrow(5.75, ya, 6.4, ya)
+    node(6.4, ya, 4.2, "장치 난수를 안 쓴다", "초기화·shuffle은 둘 다 CPU 난수")
+    arrow(10.6, ya, 11.3, ya)
+    node(11.3, ya, 6.2, "Smoke: 소수점까지 같다", "세 장치 모두 val loss 4.434 · 정확도 49.69%", fc=T["s1"])
+    # 아래 갈래: Light·Basic (장치마다 갈라진다)
+    pill(4.95, yb, "drop_rate 0.1"); arrow(5.75, yb, 6.4, yb)
+    node(6.4, yb, 4.2, "dropout mask가 다르다", "장치마다 난수열이 다름")
+    xs = 10.95
+    branch(xs, yb)
+    ax.plot([10.6, xs], [yb, yb], color=S["line"], lw=1.2, zorder=2)
+    for (dev, acc), y in zip([("CPU (나)", "56.25%"), ("MPS", "59.69%"), ("CUDA", "59.38%")], (yb + 1.3, yb, yb - 1.3)):
+        ax.plot([xs, xs, 11.3], [yb, y, y], color=S["line"], lw=1.2, solid_joinstyle="round", zorder=2)
+        arrow(11.3, y, 11.6, y)
+        rbox(11.6, y - 0.45, 5.9, 0.9, T["s2"])
+        ax.text(11.9, y, dev, color=T["on_s1"], fontsize=10.5, va="center", fontweight="bold", zorder=3)
+        ax.text(17.2, y, f"Light 정확도 {acc}", color=T["on_s1"], fontsize=10, ha="right", va="center", zorder=3)
+    ax.text(0.5, 0.75, "학습 전 loss와 tiny-batch도 다르다: 노트북 셀 38, 39가 입력을 torch.randint(..., device=DEVICE)로 장치에서 뽑기 때문",
+            color=T["ink2"], fontsize=10, va="center")
+    save(fig, T, path)
+
+FIGS["env-diff"] = fig_envdiff
+
+
+# ---------- 22. Basic을 GPU로 10 epoch (loss + 생성 문장) ----------
+# 값은 images/basic_gpu_run_output.txt. 200 step마다 평가했고 1 epoch = 392 step이다.
+BG_TR = [8.161, 7.282, 7.194, 6.739, 6.236, 5.972, 5.763, 5.614, 5.525, 5.468,
+         5.372, 5.318, 5.257, 5.245, 5.170, 5.144, 5.112, 5.050, 5.069, 5.015]
+BG_VA = [8.162, 7.303, 7.229, 6.804, 6.363, 6.101, 5.935, 5.824, 5.737, 5.686,
+         5.640, 5.607, 5.575, 5.559, 5.539, 5.520, 5.515, 5.500, 5.502, 5.491]
+BG_GEN = [("1", "이 영화는가고가 이해이나이나이…"), ("2", "이 영화는 잘의 미화가 다가가 나서가…"),
+          ("4", "…정말 재밌다~ 이 영화가 왜 이렇게…"), ("6", "…처음부터 끝까지 봤다. …그리고, 그리고, 그리고"),
+          ("10", "…그때는 드라마. 정말 재미있는 드라마.")]
+
+
+def fig_basic10(T, path):
+    steps = list(range(0, 3801, 200)); E = 392; base = math.log(3000)
+    line = dict(lw=2, marker="o", ms=5.5, mec=T["surface"], mew=1.5, solid_capstyle="round", solid_joinstyle="round",
+                clip_on=False, zorder=5)
+    fig = plt.figure(figsize=(9, 6.2), dpi=200, facecolor=T["surface"])
+    fig_title(fig, T, 0.04, 0.965, "epoch가 늘수록 loss가 내려가고 {생성 문장이 리뷰다워진다}")
+    fig.text(0.04, 0.9, "Basic (vocab 3000) · 노트북 셀 52에서 epoch만 10으로 늘려 GPU로 학습 · 200 step마다 평가",
+             color=T["ink2"], fontsize=10.5, va="top")
+    ax = fig.add_axes([0.07, 0.46, 0.84, 0.38]); style_axes(ax, T)
+    ax.axvspan(-60, 2 * E, color=T["panel"], zorder=0)
+    ax.text(E, 4.95, "과제 설정\n(2 epoch)", color=T["ink2"], fontsize=9.5, ha="center", va="bottom", linespacing=1.2)
+    ax.axhline(base, color=T["axis"], lw=1)
+    ax.text(3950, base + 0.06, f"ln 3000 = {base:.3f}", color=T["ink2"], fontsize=10, ha="right", va="bottom")
+    ax.plot(steps, BG_TR, color=T["s1"], label="train", **line)
+    ax.plot(steps, BG_VA, color=T["s2"], label="validation", **line)
+    ax.text(4000, 5.491, "5.491", color=T["ink"], fontsize=10.5, va="center", fontweight="bold")
+    ax.text(4000, 5.015, "5.015", color=T["ink"], fontsize=10.5, va="center", fontweight="bold")
+    ax.set_xlim(-60, 3960); ax.set_ylim(4.9, 8.4)
+    ax.set_xticks([k * E for k in (0, 2, 4, 6, 8, 10)]); ax.set_xticklabels(["0", "2", "4", "6", "8", "10"])
+    ax.set_xlabel("epoch", color=T["ink2"], fontsize=10.5, labelpad=2)
+    ax.set_yticks([5, 6, 7, 8])
+    leg = ax.legend(loc="upper right", bbox_to_anchor=(1.0, 0.92), frameon=False, fontsize=10.5)
+    for tx in leg.get_texts():
+        tx.set_color(T["ink2"])
+    # 아래: epoch가 끝날 때마다 "이 영화는" 뒤에 greedy로 만든 문장
+    bx = fig.add_axes([0, 0, 1, 0.38]); bx.set_xlim(0, 18); bx.set_ylim(0, 4.56); bx.axis("off")
+    bx.text(0.5, 4.2, '생성: "이 영화는" 뒤에 greedy (epoch가 끝날 때마다)', color=T["ink"], fontsize=11, fontweight="bold", va="center")
+    for i, (ep, s) in enumerate(BG_GEN):
+        y = 3.4 - i * 0.72
+        on = ep in ("4", "6", "10")                                       # 리뷰다운 문장이 나오기 시작한 뒤
+        bx.add_patch(FancyBboxPatch((0.5, y - 0.27), 1.6, 0.54, boxstyle="round,pad=0,rounding_size=0.27",
+                                    fc=T["s1"] if on else T["panel"], ec="none"))
+        bx.text(1.3, y, f"{ep} epoch", color=T["on_s1"] if on else T["ink"], fontsize=9.5, ha="center", va="center", fontweight="bold")
+        bx.text(2.5, y, s, color=T["ink"], fontsize=10.5, va="center")
+    save(fig, T, path)
+
+
+FIGS["basic-10epoch"] = fig_basic10
 _unknown = [n for n in ONLY if n not in FIGS]
 if _unknown:
     sys.exit(f"없는 그림 이름: {_unknown}. 가능한 이름: {list(FIGS)}")

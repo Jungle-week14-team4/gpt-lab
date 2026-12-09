@@ -29,7 +29,8 @@
 | [2](#s2) | 핵심 구현: [Day 2](#day2) · [Day 3](#day3) · [Day 4](#day4) · [Day 5](#day5) · [Day 6](#day6) · [Day 7](#day7) · [Day 8](#day8) |
 | [3](#s3) | 검증 결과 |
 | [4](#s4) | 규모별 실행 |
-| [5](#s5) | 참고와 AI 사용 |
+| [5](#s5) | 추가 실험: 실행 환경 비교 · Basic 10 epoch |
+| [6](#s6) | 참고와 AI 사용 |
 
 ---
 
@@ -912,7 +913,7 @@ batch 하나를 반복해 외우게 했다(셀 39). **token shift에서 loss까�
 
 - vocabulary 크기가 다르면 loss 값끼리 비교할 수 없어서, **기준값 `ln(V)`에서 내려온 폭**으로 본다(Smoke 1.27, Light 1.27, Basic 1.20).
 
-<sub>Smoke는 셀 40, Light는 셀 49, Basic은 셀 52의 출력이다. 내려온 폭은 기준값(5.704, 6.908, 8.006)에서 마지막 validation loss를 뺀 값이다.</sub>
+<sub>Smoke는 셀 40, Light는 셀 49, Basic은 셀 52의 출력이다. 내려온 폭은 기준값(5.704, 6.908, 8.006)에서 마지막 validation loss를 뺀 값이다. 모두 내 CPU에서 실행한 값이고, 장치가 다르면 Light·Basic 결과가 조금 달라진다([5. 추가 실험](#s5)).</sub>
 
 <details>
 <summary>실행 환경과 조건</summary>
@@ -994,7 +995,7 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 
 - **Smoke backbone**: 49.69%는 둘 중 하나를 찍는 수준이고, loss도 `ln(2)` = 0.693 근처다. **분류를 배웠다고 볼 수 없다.** train·eval loop가 끝까지 도는지만 확인했다.
 
-- **Light backbone**: 56.25%는 찍는 수준(50%)을 조금 넘는 정도이고, **과대적합 쪽으로 가고 있다**. train loss는 0.797 → 0.480으로 내려갔는데 validation loss는 `ln(2)` 근처(0.685\~0.731)에 머문다. 정확도도 train만 오른다(60.00% → 67.50%).
+- **Light backbone**: 56.25%는 찍는 수준(50%)을 조금 넘는 정도이고, **과대적합 쪽으로 가고 있다**. train loss는 0.797 → 0.480으로 내려갔는데 validation loss는 `ln(2)` 근처(0.685\~0.731)에 머문다. 정확도도 train은 7.5%p 오르는데(60.00% → 67.50%) validation은 2.5%p만 오른다(53.75% → 56.25%).
 
 <img src="images/clf-predictions-light.png" alt="validation 데이터 앞 5개 리뷰에 대한 두 backbone의 예측. 개재미없다. 감독의 연출력의 한계(정답 부정)는 Smoke 부정, Light 긍정. 이제서야 보게된 대 명작 연출미가 정말 훌륭하다(정답 긍정)는 Smoke 부정, Light 긍정. 소주미라클을 만들어라(정답 부정)는 Smoke 긍정, Light 부정. 귀여운 캐릭터들도 많이 나와서 보러 가야 겠어요(정답 긍정)는 Smoke 긍정, Light 긍정. 블랙 코미디가 싫어요(정답 부정)는 Smoke 긍정, Light 부정. Smoke backbone은 5개 중 2개, Light backbone은 5개 중 4개를 맞혔다" width="100%">
 
@@ -1044,7 +1045,122 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 
 <a id="s5"></a>
 
-# 5. 참고와 AI 사용
+# 5. 추가 실험
+
+과제가 정한 실행 범위 밖에서 따로 확인한 결과다.
+
+### 실행 환경 비교: seed가 같아도 장치가 다르면 Light·Basic 결과가 달라진다
+
+같은 seed(42)·config로 세 장치에서 실행했다. 나는 Windows **CPU**, 팀원 두 명은 macOS **MPS**와 Windows **CUDA**다. MPS 수치와 실험은 [MPS 팀원 REPORT 4.1절][r-sylee], CUDA 수치와 실험은 [CUDA 팀원 REPORT 4절][r-jun]에서 가져왔다.
+
+<img src="images/env-diff-light.png" alt="같은 seed 42에서 drop_rate 0.0인 Smoke는 장치 난수를 쓰지 않아 세 장치의 결과가 소수점까지 같다(val loss 4.434, 정확도 49.69%). drop_rate 0.1인 Light와 Basic은 dropout mask가 장치마다 달라져 결과가 갈린다(Light 정확도 CPU 56.25%, MPS 59.69%, CUDA 59.38%)" width="100%">
+
+- **왜 달라지나**: 장치마다 난수 생성기가 따로 있어, 같은 seed라도 매 step dropout이 끄는 뉴런이 다르다. 그래서 gradient와 가중치가 달라진다.
+
+- **Smoke만 같은 이유**: `drop_rate`가 0.0이라 장치 난수를 쓰지 않는다. 초기화와 shuffle은 장치와 관계없이 CPU 난수로 정해져 소수점까지 같다.
+
+- **실험으로 확인** ([MPS 팀원][r-sylee-exp] · [CUDA 팀원][r-jun]): 두 팀원이 각자 장치만 바꿔 Light를 다시 학습했다. CPU로 돌리면 내 Windows CPU 결과와 같고(원인은 OS가 아니라 장치), dropout을 끄면 CPU와의 차이가 최대 3.81e-07(MPS)·2.86e-07(CUDA)로 거의 없어진다(원인은 부동소수점이 아니라 dropout 난수).
+
+**정리**: Light 분류 정확도는 CPU 56.25%, MPS 59.69%, CUDA 59.38%로 갈렸다. 가장 큰 차이 3.4%p도 validation 320개 중 11개다. 어느 쪽이 틀린 것이 아니라 장치에 따른 변동이므로, 결과를 비교할 때는 seed와 함께 **실행 장치**도 적는다.
+
+<details>
+<summary>항목별 수치 비교 (CPU · MPS · CUDA)</summary>
+
+| 항목 | `drop_rate` | 나 (CPU) | MPS | CUDA |
+| --- | ---: | --- | --- | --- |
+| Smoke 사전 학습 loss (train / val) | 0.0 | 5.750 → 4.556 / 5.802 → 4.434 | 5.750 → 4.556 / 5.802 → 4.434 | 5.750 → 4.556 / 5.802 → 4.434 |
+| Smoke 분류 val 정확도 | 0.0 | 49.69% | 49.69% (예측 5개도 같음) | 49.69% (예측 5개도 같음) |
+| Light 사전 학습 loss (train / val) | 0.1 | 7.058 → 5.440 / 7.064 → 5.633 | 7.094 → 5.458 / 7.063 → 5.633 | 7.094 → 5.456 / 7.063 → 5.630 |
+| Basic 사전 학습 loss (train / val) | 0.1 | 8.156 → 6.759 / 8.162 → 6.805 | 8.161 → 6.741 / 8.162 → 6.806 | 중단 |
+| Light 분류 val 정확도 (epoch 1 / 2 / 3) | 0.1 | 53.75 / 56.56 / **56.25%** | 56.56 / 56.88 / **59.69%** | 53.75 / 53.44 / **59.38%** |
+| 학습 전 loss | - | 5.861 | 5.939 | 6.012 |
+| tiny-batch overfit | - | 5.718 → 0.0030 | 5.850 → 0.0030 | 5.674 → 0.0030 |
+
+<sub>CUDA 팀원(RTX 3050 Laptop)은 Basic을 vocabulary 학습 단계에서 중단했다.</sub>
+
+</details>
+
+<details>
+<summary>학습 전 loss와 step 0 train loss가 다른 이유</summary>
+
+- **학습 전 loss·tiny-batch**: 입력부터 다르다. 노트북 셀 38, 39가 입력을 `torch.randint(..., device=DEVICE)`로 장치에서 뽑는다.
+
+- **step 0 train loss가 CPU만 7.058이고 MPS·CUDA는 7.094** (MPS 팀원이 "남은 질문"으로 둔 현상을 코드로 본 설명): train loss는 shuffle한 `train_loader`의 앞 10 batch로 재고, 섞는 순서는 CPU 난수로 정해진다. CPU에서는 첫 step의 dropout이 그 난수를 먼저 꺼내 써서 순서가 바뀐다. MPS·CUDA는 dropout에 장치 난수를 써서 순서가 그대로다. CPU라도 dropout을 끄면 7.094가 나온 두 팀원의 실험 결과와도 맞는다.
+
+</details>
+
+<details>
+<summary>팀원 실험: 장치와 dropout만 바꾼 Light 사전 학습</summary>
+
+| 실행 | 장치 | `drop_rate` | train loss (step 0 → 700) | val loss (step 0 → 700) |
+| --- | --- | ---: | --- | --- |
+| 나 (Windows) | CPU | 0.1 | 7.058 → 5.440 | 7.064 → 5.633 |
+| MPS 팀원 (Mac) | CPU | 0.1 | 7.058 → 5.440 | 7.064 → 5.633 |
+| MPS 팀원 (Mac) | MPS | 0.1 | 7.094 → 5.458 | 7.063 → 5.633 |
+| MPS 팀원 (Mac) | CPU | 0.0 | 7.093962 → 5.222476 | 7.063145 → 5.454612 |
+| MPS 팀원 (Mac) | MPS | 0.0 | 7.093962 → 5.222476 | 7.063145 → 5.454612 |
+| CUDA 팀원 (Windows) | CPU | 0.1 | 7.058 → 5.440 | 7.064 → 5.633 |
+| CUDA 팀원 (Windows) | CUDA | 0.1 | 7.094 → 5.456 | 7.063 → 5.630 |
+| CUDA 팀원 (Windows) | CPU | 0.0 | 7.094 → 5.222 | 7.063 → 5.455 |
+| CUDA 팀원 (Windows) | CUDA | 0.0 | 7.094 → 5.222 | 7.063 → 5.455 |
+
+<sub>dropout을 끈 두 실행의 모든 평가 loss 중 최대 차이는 CPU와 MPS가 3.81e-07, CPU와 CUDA가 2.86e-07이다. float32 반올림 오차 수준이다(float32 machine epsilon ≈ 1.2e-07).</sub>
+
+</details>
+
+<details>
+<summary>원인이 아닌 것 (팀원들이 확인한 방법)</summary>
+
+| 후보 | 확인 결과 |
+| --- | --- |
+| 구현 코드 | `src/` 7개 파일은 변수 이름과 줄바꿈만 다르다. `bpe.py`는 3만 자로 vocab 300·600을 학습해 merges·encode가 같았다 |
+| config·parameter 수 | `configs.py`가 같고 parameter 수(Light 660,224개, 분류 198,402 / 532,482개)도 같다 |
+| 실행 횟수 | 학습 셀마다 `set_seed(42)`를 다시 부르고 checkpoint를 덮어쓴다 |
+| OS·CPU 종류 | Mac의 CPU로 돌린 결과가 Windows CPU 결과와 같다(MPS 팀원 실험) |
+| 부동소수점 계산 순서 | dropout을 끄면 CPU와의 차이가 MPS 3.81e-07, CUDA 2.86e-07이다(두 팀원의 실험) |
+
+</details>
+
+### Basic을 GPU로 10 epoch 학습하면 validation loss가 5.491까지 내려간다
+
+과제의 Basic 설정에서 epoch만 2에서 10으로 늘려 내 노트북 GPU(RTX 4050)로 학습했다(93.9초, GPU 메모리 최대 368 MiB).
+
+<img src="images/basic-10epoch-light.png" alt="Basic을 GPU로 10 epoch 학습한 loss. train은 8.161에서 5.015로, validation은 8.162에서 5.491로 내려간다. 과제 설정인 2 epoch 구간을 회색으로 표시했다. 아래는 epoch가 끝날 때마다 이 영화는 뒤에 greedy로 만든 문장이다. 1, 2 epoch는 깨진 구절이고, 4 epoch부터 정말 재밌다 같은 리뷰다운 문장이 나오지만 6 epoch에는 그리고를 되풀이한다" width="100%">
+
+- **loss**: validation loss가 `ln(3000)` = 8.006에서 내려온 폭이 2 epoch 1.20에서 10 epoch 2.52로 커졌다.
+
+- **한계**: 마지막 2 epoch에는 validation loss가 0.03(5.520 → 5.491)만 내려가고, train loss와의 차이는 0.48로 벌어졌다. 이 데이터와 모델 크기로는 10 epoch 근처에서 개선이 거의 멈춘다.
+
+- **생성**: 4 epoch부터 "정말 재밌다\~" 같은 리뷰다운 문장이 나온다. 다만 greedy는 점수가 가장 높은 token만 골라서 "그리고, 그리고"처럼 되풀이하기도 한다.
+
+<details>
+<summary>epoch별 loss와 생성 문장</summary>
+
+| epoch (평가 step) | 2 (600) | 4 (1400) | 6 (2200) | 8 (3000) | 10 (3800) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| train loss | 6.739 | 5.614 | 5.318 | 5.144 | 5.015 |
+| validation loss | 6.804 | 5.824 | 5.607 | 5.520 | 5.491 |
+| train과 validation 차이 | 0.07 | 0.21 | 0.29 | 0.38 | 0.48 |
+
+<sub>각 epoch 안의 마지막 평가 값이다(200 step마다 평가, 1 epoch = 392 step). 2 epoch 값(6.739 / 6.804)이 4절의 CPU 값(6.759 / 6.805)과 조금 다른 것은 위의 장치 차이 때문이다.</sub>
+
+| epoch | 생성 결과 ("이 영화는" 뒤에 greedy, 앞부분) |
+| --- | --- |
+| 1 | 이 영화는가고가 이해이나이나이 고이나이해 한가고이가 … |
+| 2 | 이 영화는 잘의 미화가 다가가 나서가...너무 이러지. 정말. … |
+| 4 | 이 영화는 잘만들어진다 정말 재밌다\~ 이 영화가 왜 이렇게 지루하지않고... … |
+| 6 | 이 영화는 처음부터 끝까지 봤다. 이것만으로도 본듯.ㅋ.5년도, 그리고, 그리고, 그리고, … |
+| 10 | 이 영화는 처음으로 봤지만 그때마다 보이해진 않았다. 그때는 드라마. 정말 재미있는 드라마. … |
+
+<sub>출처: [`images/basic_gpu_run_output.txt`](images/basic_gpu_run_output.txt). 노트북 셀 52의 Basic 학습을 epoch 수와 저장 경로만 바꿔 실행한 [`images/basic_gpu_run.py`](images/basic_gpu_run.py)의 출력이다.</sub>
+
+</details>
+
+---
+
+<a id="s6"></a>
+
+# 6. 참고와 AI 사용
 
 | 출처 | 질문·참고 내용 | 먼저 시도한 것 | 직접 검증한 방법 |
 |---|---|---|---|
@@ -1053,6 +1169,7 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 | AI (Claude) | Day 2: 내가 쓴 `merge_pair`, `train`이 실패한 이유. 정답 코드가 아니라 원인과 힌트만 요청 | 직접 구현하고 pytest 실행 | `test_bpe.py` 17 passed, 손계산과 일치 |
 | AI (Claude) | Day 4: 구현 코드 리뷰(dropout 위치). Day 5: mask를 넘기는 방법 | 직접 구현 | `test_attention_practice.py` 10 passed, `test_attention.py` 12 passed |
 | AI (Claude) | Day 8 `last_token_logits`: 빈칸 4개짜리 실습 스크립트와 단계별 힌트를 받아 한 줄씩 작성<br/>Day 8 `prepare_for_classification`: 교재 6.5 코드를 바탕으로 쓰고, `in_features`의 뜻과 `emb_dim`을 얻는 힌트를 받음 | 교재 6.5 읽기, `prepare_for_classification` 먼저 작성 | `test_finetune.py` 11 passed <!-- TODO: 실습 스크립트를 직접 실행해 확인한 내용 --> |
+| AI (Claude) | [5. 추가 실험](#s5): Basic GPU 실행 스크립트(`images/basic_gpu_run.py`) 작성, 장치별 결과 차이의 원인을 코드로 설명, 그림 작성 | <!-- TODO: 먼저 시도한 것 --> | 두 팀원의 실험과 대조, GPU 실행 로그와 수치 대조 |
 
 [repo-sha]: https://github.com/Jungle-week14-team4/gpt-lab/tree/750fe93cd0be01dedbc852d0b64850bdd53fa8e8
 [nb]: https://github.com/Jungle-week14-team4/gpt-lab/blob/fdde7380c2fdae5871a4d516e8d110792cebdb2c/gpt-lab.ipynb
@@ -1070,3 +1187,6 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 [c-loss]: https://github.com/Jungle-week14-team4/gpt-lab/blob/750fe93cd0be01dedbc852d0b64850bdd53fa8e8/src/train.py#L45-L50
 [c-prep]: https://github.com/Jungle-week14-team4/gpt-lab/blob/750fe93cd0be01dedbc852d0b64850bdd53fa8e8/src/finetune.py#L102-L115
 [c-last]: https://github.com/Jungle-week14-team4/gpt-lab/blob/750fe93cd0be01dedbc852d0b64850bdd53fa8e8/src/finetune.py#L139-L146
+[r-sylee]: https://github.com/Jungle-week14-team4/gpt-lab/blob/221372a60546bbf2181dcfdd19d51496e1f2cc89/REPORT.md#41-실행-환경에-따른-결과-차이-팀원-결과와-비교
+[r-sylee-exp]: https://github.com/Jungle-week14-team4/gpt-lab/blob/221372a60546bbf2181dcfdd19d51496e1f2cc89/REPORT.md#411-실험일지-장치와-dropout이-light-사전-학습-결과에-미치는-영향
+[r-jun]: https://github.com/Jungle-week14-team4/gpt-lab/blob/92ad2c27c305920534c7759acf5507c450f0fac2/REPORT.md#4-규모별-실행

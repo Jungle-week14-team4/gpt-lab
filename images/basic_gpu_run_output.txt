@@ -1,0 +1,105 @@
+
+[    0.0s] ########## 환경설정 ##########
+[    0.0s] ROOT = (저장소의 gpt-lab 폴더)
+[    0.0s] [셀 0.0s]
+
+[    0.0s] ########## import ##########
+[    1.9s] python: 3.12.16 | torch: 2.15.0+cu132 | device: cuda
+[    1.9s] [셀 1.9s]
+
+[    1.9s] ########## 데이터 ##########
+[    1.9s] 사전 학습 train 1,378,687자 / val 121,314자
+[    1.9s] [셀 0.0s]
+
+[    1.9s] ########## from dataset import GPTDatasetV1, create_dataloader_v1 ##########
+[    1.9s] [셀 0.0s]
+
+[    1.9s] ########## from model import GPTModel, generate_text_simple ##########
+[    1.9s] [셀 0.0s]
+
+[    1.9s] ########## from bpe import BPETokenizer ##########
+[    2.2s] [셀 0.3s]
+
+[    2.2s] ########## BASIC_TRAIN['num_epochs'] = 10 ##########
+[    2.2s] BASIC_TRAIN = {'batch_size': 16, 'learning_rate': 0.0003, 'weight_decay': 0.1, 'num_epochs': 10, 'eval_freq': 200, 'eval_iter': 10, 'grad_clip': 1.0}
+[    2.2s] [셀 0.0s]
+
+[    2.2s] ########## epoch 시간 기록 ##########
+[    2.2s] [셀 0.0s]
+
+[    2.2s] ########## Basic (GPU) ##########
+[  499.9s] encode 498초 | train 6,281개 / val 557개 sample
+[  500.1s] 파라미터 2,954,112 | 392 steps/epoch
+[  501.8s] Ep 1 (Step 000000): Train loss 8.161, Val loss 8.162
+[  506.4s] Ep 1 (Step 000200): Train loss 7.282, Val loss 7.303
+[  511.0s] 이 영화는가고가 이해이나이나이 고이나이해 한가고이가 이 이해 한지고한가 이 이나이 이 이해이 이해 
+[  511.0s] epoch 1 끝 | 학습 시작 후 9.8s
+[  511.4s] Ep 2 (Step 000400): Train loss 7.194, Val loss 7.229
+[  516.3s] Ep 2 (Step 000600): Train loss 6.739, Val loss 6.804
+[  520.7s] 이 영화는 잘의 미화가 다가가 나서가...너무 이러지. 정말. 이기서 이래를 이러운영화..정말 이러지. 아가 나라. 이래를 이것에 보고 이라
+[  520.7s] epoch 2 끝 | 학습 시작 후 19.4s
+[  521.3s] Ep 3 (Step 000800): Train loss 6.236, Val loss 6.363
+[  525.8s] Ep 3 (Step 001000): Train loss 5.972, Val loss 6.101
+[  530.0s] 이 영화는 잘만들었으면.. 정말 잘만들어릴게 만드는영화.. Mdethhe thhe ththhthhhhhe thhhhhhhe the 
+[  530.0s] epoch 3 끝 | 학습 시작 후 28.8s
+[  530.8s] Ep 4 (Step 001200): Train loss 5.763, Val loss 5.935
+[  535.4s] Ep 4 (Step 001400): Train loss 5.614, Val loss 5.824
+[  538.9s] 이 영화는 잘만들어진다 정말 재밌다~ 이 영화가 왜 이렇게 지루하지않고...이렇게 잘만들었으면.. 정말 재밌다 이런영화.. ㅡ.ㅡ 내가 본지? 정말 재밌음이 가서 봤는데...정말 재밌
+[  538.9s] epoch 4 끝 | 학습 시작 후 37.7s
+[  539.8s] Ep 5 (Step 001600): Train loss 5.525, Val loss 5.737
+[  544.3s] Ep 5 (Step 001800): Train loss 5.468, Val loss 5.686
+[  548.0s] 이 영화는 처음부터 끝까지 봤는데..이렇게 잘만들었으면..이렇게 잘만들었으면..이렇게 잘만들었다는 것인가? 이걸로 보시길... 진짜 재밌음... 진짜 재밌음... 진짜 재미없음.. 너무너무너무너무
+[  548.0s] epoch 5 끝 | 학습 시작 후 46.8s
+[  549.0s] Ep 6 (Step 002000): Train loss 5.372, Val loss 5.640
+[  553.2s] Ep 6 (Step 002200): Train loss 5.318, Val loss 5.607
+[  556.6s] 이 영화는 처음부터 끝까지 봤다. 이것만으로도 본듯.ㅋ.5년도, 그리고, 그리고, 그리고, 그리고, 그리고, 그리고, 그리고, 그리고, 그리고, 그리고, 그리고,., 그리고, 그리고,, 그리고, 그리고
+[  556.6s] epoch 6 끝 | 학습 시작 후 55.4s
+[  557.8s] Ep 7 (Step 002400): Train loss 5.257, Val loss 5.575
+[  562.1s] Ep 7 (Step 002600): Train loss 5.245, Val loss 5.559
+[  565.6s] 이 영화는 처음으로 가득한듯. 이러운 영화... 정말 재밌음... 정말 재밌음.. 정말 재밌는영화.. 정말 재밌다 이런영화.. 정말 재미없음... 정말 재미있었습니다. 정말 재밌음 ^^ 카스런영화
+[  565.6s] epoch 7 끝 | 학습 시작 후 64.4s
+[  567.0s] Ep 8 (Step 002800): Train loss 5.170, Val loss 5.539
+[  571.6s] Ep 8 (Step 003000): Train loss 5.144, Val loss 5.520
+[  574.9s] 이 영화는 처음부터 끝까지 봤는데..이 아니다. 그리고 그걸 영화라고 생각을 줄 수 있을까? 이렇게 잘 표현하는거운 영화...이 아니다. 그리고 그걸 영화라고 만든것은건지..이 아니다. 그리고 그녀의 모습을 느끼게 해
+[  574.9s] epoch 8 끝 | 학습 시작 후 73.7s
+[  576.9s] Ep 9 (Step 003200): Train loss 5.112, Val loss 5.515
+[  582.1s] Ep 9 (Step 003400): Train loss 5.050, Val loss 5.500
+[  585.5s] 이 영화는 처음부터 끝까지 봤는데..이렇게 재미없어..이코메디는줄알았는데...이렇게 잘만든영화.. 정말 재밌게 봤는데..이렇게 재미없어..이렇게 재미없어..정말 재미있어요..이렇게 재미없고...이렇게
+[  585.5s] epoch 9 끝 | 학습 시작 후 84.3s
+[  587.3s] Ep 10 (Step 003600): Train loss 5.069, Val loss 5.502
+[  592.1s] Ep 10 (Step 003800): Train loss 5.015, Val loss 5.491
+[  595.2s] 이 영화는 처음으로 봤지만 그때마다 보이해진 않았다. 그때는 드라마. 정말 재미있는 드라마. 정말 잘 만들엿고 역시나왔으면 그녀의 매력을 잃어. 그리고 그녀의 매력적인 영화 
+[  595.2s] epoch 10 끝 | 학습 시작 후 93.9s
+[  595.4s] [셀 593.1s]
+
+[  595.4s] device cuda | NVIDIA GeForce RTX 4050 Laptop GPU | torch 2.15.0+cu132
+[  595.4s] 최대 GPU 메모리 368 MiB
+[  595.4s] epoch별 누적 학습 시간(s): [9.8, 19.4, 28.8, 37.7, 46.8, 55.4, 64.4, 73.7, 84.3, 93.9]
+[  595.4s] eval 기록 (eval_freq 200 step마다):
+[  595.4s]   step     0 train 8.161 val 8.162
+[  595.4s]   step   200 train 7.282 val 7.303
+[  595.4s]   step   400 train 7.194 val 7.229
+[  595.4s]   step   600 train 6.739 val 6.804
+[  595.4s]   step   800 train 6.236 val 6.363
+[  595.4s]   step  1000 train 5.972 val 6.101
+[  595.4s]   step  1200 train 5.763 val 5.935
+[  595.4s]   step  1400 train 5.614 val 5.824
+[  595.4s]   step  1600 train 5.525 val 5.737
+[  595.4s]   step  1800 train 5.468 val 5.686
+[  595.4s]   step  2000 train 5.372 val 5.640
+[  595.4s]   step  2200 train 5.318 val 5.607
+[  595.4s]   step  2400 train 5.257 val 5.575
+[  595.4s]   step  2600 train 5.245 val 5.559
+[  595.4s]   step  2800 train 5.170 val 5.539
+[  595.4s]   step  3000 train 5.144 val 5.520
+[  595.4s]   step  3200 train 5.112 val 5.515
+[  595.4s]   step  3400 train 5.050 val 5.500
+[  595.4s]   step  3600 train 5.069 val 5.502
+[  595.4s]   step  3800 train 5.015 val 5.491
+[  595.4s] Basic vocab 3000 ctx 128 params 2,954,112 tokens seen 7,784,448 train/val 8.161/8.162 -> 5.015/5.491
+[  595.7s] [Basic greedy, eval 모드] 이 영화는 처음으로 봤지만 그때마다 보이해진 않았다. 그때는 드라마.
+[  595.7s] 정말 재미있는 드라마. 정말 잘 만들엿고
+[  595.7s] 역시나왔으면 그녀의 매력을 잃어. 그리고 그녀의 매력적인 영화
+
+
+[  595.7s] 총 596s
