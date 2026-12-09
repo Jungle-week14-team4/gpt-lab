@@ -471,7 +471,7 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/causal-mask-weights-dark.png">
-  <img src="images/causal-mask-weights-light.png" alt="MultiHeadAttention head 0의 attention weight 5 × 5. causal_mask=True에서는 대각선 위쪽이 모두 0이고 query 위치 1의 행은 0.43, 0.57, 0, 0, 0이다. causal_mask=False에서는 같은 행이 0.17, 0.23, 0.22, 0.21, 0.16으로 미래 위치도 weight를 받는다" width="100%">
+  <img src="images/causal-mask-weights-light.png" alt="MultiHeadAttention head 0의 attention weight 5 × 5. causal_mask=False에서는 query 위치 1의 행이 0.17, 0.23, 0.22, 0.21, 0.16으로 미래 위치도 weight를 받는다. causal_mask=True에서는 대각선 위쪽이 모두 0이고 같은 행은 0.43, 0.57, 0, 0, 0이다" width="100%">
 </picture>
 
 <sub>셀 26의 출력이다. 대각선 위쪽이 미래 칸이다.</sub>

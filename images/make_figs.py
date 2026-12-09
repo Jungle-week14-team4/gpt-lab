@@ -425,7 +425,8 @@ def fig_causal(T, path):
     fig.text(0.04, 0.88, "MultiHeadAttention head 0의 attention weight (T = 5). 원의 넓이와 색 = weight, 각 행의 합 = 1", color=T["ink2"], fontsize=10.5, va="top")
     nonzero = [w for W in (W_ON, W_OFF) for row in W for w in row if w > 0]
     lo, hi = min(nonzero), max(nonzero)                 # 두 패널이 같은 색 기준을 쓴다
-    for p, (W, name, masked) in enumerate([(W_ON, "causal_mask=True", True), (W_OFF, "causal_mask=False", False)]):
+    # 왼쪽이 mask를 끈 쪽, 오른쪽이 켠 쪽이다 (sqrt-d-scaling, mask-fill 그림과 같은 순서: 문제 → 해결)
+    for p, (W, name, masked) in enumerate([(W_OFF, "causal_mask=False", False), (W_ON, "causal_mask=True", True)]):
         ax = fig.add_axes([0.1 + p * 0.47, 0.1, 0.385, 0.385 * 9 / 5.5]); ax.set_facecolor(T["surface"])
         ax.set_xlim(-0.5, 4.5); ax.set_ylim(4.5, -0.5); ax.set_aspect("equal")
         for s in ax.spines.values():
@@ -1121,15 +1122,15 @@ def fig_nomask(T, path):
 # ---------- 17. Day별 위치 (GPT 모델 구조에서 이번 Day가 구현한 곳) ----------
 # 수치 없음. 상자 이름은 src/model.py, src/attention.py의 모듈 이름을 따랐다.
 WHERE = {
-    2: ("Day 2는 텍스트를 token ID로 바꾸는 {토큰화}를 구현했다", {"tok": "on"}),
-    3: ("Day 3은 token ID로 {입력·정답 쌍을 만드는 부분}을 구현했다", {"data": "on", "emb": "tint"}),
-    4: ("Day 4는 {어텐션 계산(head 하나)}을 구현했다", {"calc": "on", "blk": "tint"}),
-    5: ("Day 5는 {마스크드 멀티 헤드 어텐션}을 구현했다", {"att": "on", "calc": "tint", "blk": "tint"}),
-    6: ("Day 6은 {층 정규화, 피드 포워드, 숏컷}으로 블록을 조립했다",
+    2: ("{Day 2}는 텍스트를 token ID로 바꾸는 {토큰화}를 구현했다", {"tok": "on"}),
+    3: ("{Day 3}은 token ID로 {입력·정답 쌍을 만드는 부분}을 구현했다", {"data": "on", "emb": "tint"}),
+    4: ("{Day 4}는 {어텐션 계산(head 하나)}을 구현했다", {"calc": "on", "blk": "tint"}),
+    5: ("{Day 5}는 {마스크드 멀티 헤드 어텐션}을 구현했다", {"att": "on", "calc": "tint", "blk": "tint"}),
+    6: ("{Day 6}은 {층 정규화, 피드 포워드, 숏컷}으로 블록을 조립했다",
         {"blk": "on", "n1": "on", "n2": "on", "ff": "on", "add1": "on", "add2": "on"}),
-    7: ("Day 7은 부품을 이어 {logits를 만들고 loss와 생성}에 썼다",
+    7: ("{Day 7}은 부품을 이어 {logits를 만들고 loss와 생성}에 썼다",
         {"emb": "on", "fnorm": "on", "head": "on", "use": "on", "blk": "tint"}),
-    8: ("Day 8은 {출력 층을 분류용으로} 바꿨다", {"head": "on", "blk": "tint", "fnorm": "tint"}),
+    8: ("{Day 8}은 {출력 층을 분류용으로} 바꿨다", {"head": "on", "blk": "tint", "fnorm": "tint"}),
 }
 
 
