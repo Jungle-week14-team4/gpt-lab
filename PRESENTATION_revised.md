@@ -436,16 +436,16 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 <sub>노트북 셀 40이 저장한 Smoke checkpoint에서 뽑은 값이다(보조 실험 E18).</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/head-concat-dark.png">
-  <img src="images/head-concat-light.png" alt="head별 결과를 합치는 순서. 위에서 아래로, head 0부터 head 3까지 각각 (T, 16)인 결과 네 개를 이어 붙여 (T, 64)를 만들고, out_proj를 지나 context_vec (T, 64)가 된다. Smoke는 head_dim 16 × head 4개 = emb_dim 64다" width="100%">
-</picture>
-
-<picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/head-split-dark.png">
   <img src="images/head-split-light.png" alt="(1, 3, 4) tensor를 head 2개로 나누는 두 방법. 곧바로 view(B, H, T, D)하면 head 0에 0 1, 2 3, 10 11이 들어가 token 0의 뒤 절반이 위치 1에 놓인다. view(B, T, H, D) 뒤 transpose하면 head 0에 0 1, 10 11, 20 21이 위치 순서대로 모인다" width="100%">
 </picture>
 
 곧바로 `view`해도 **오류가 나지 않는다**. shape는 맞아서 테스트 없이는 알아차리기 어렵다.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/head-concat-dark.png">
+  <img src="images/head-concat-light.png" alt="head별 결과를 합치는 순서. 위에서 아래로, head 0부터 head 3까지 각각 (T, 16)인 결과 네 개를 이어 붙여 (T, 64)를 만들고, out_proj를 지나 context_vec (T, 64)가 된다. Smoke는 head_dim 16 × head 4개 = emb_dim 64다" width="100%">
+</picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/causal-mask-weights-dark.png">
