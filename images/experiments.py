@@ -256,3 +256,47 @@ raw = (q @ k.transpose(-2, -1))[0, 0]
 r3 = lambda v: [round(x, 3) for x in v.tolist()]
 print("E17 score", r3(raw), "| score / sqrt(D)", r3(raw / math.sqrt(D)))
 print("E17 weight: 나눈 뒤", r3(torch.softmax(raw / math.sqrt(D), -1)), "| 나누지 않고", r3(torch.softmax(raw, -1)))
+
+# ---- E18. Day 5: 학습된 Smoke 모델의 head별 attention weight (그림 head-weights) ----
+# data/smoke_ckpt.pth는 노트북 셀 40이 저장한 checkpoint다(저장소에는 올리지 않는 파일). 없으면 건너뛴다.
+from configs import SMOKE_CONFIG
+from model import GPTModel
+ckpt18 = ROOT / "data" / "smoke_ckpt.pth"
+if ckpt18.exists():
+    m18 = GPTModel(SMOKE_CONFIG)
+    m18.load_state_dict(torch.load(ckpt18, map_location="cpu")["model_state_dict"])
+    m18.eval()
+    ids18 = tok.encode("이 영화는")
+    x18 = torch.tensor([ids18])
+    with torch.no_grad():
+        h18 = m18.drop_emb(m18.tok_emb(x18) + m18.pos_emb(torch.arange(x18.shape[1])))
+        blk18 = m18.trf_blocks[0]
+        ctx18, w18 = blk18.att(blk18.norm1(h18), return_attention_weights=True)
+    print("E18 ids", ids18, "| weight shape", tuple(w18.shape), "| head_dim", blk18.att.head_dim, "| 출력 shape", tuple(ctx18.shape))
+    for hd in range(w18.shape[1]):
+        print("E18 첫 블록 head", hd, "마지막 token의 weight", r3(w18[0, hd, -1]))
+else:
+    print("E18 건너뜀: data/smoke_ckpt.pth 없음")
+
+# ---- E19. Day 4: 같은 모델에서 token 하나의 query·key·value, 그리고 weight × value (그림 qkv-roles, weighted-sum) ----
+# E18과 같은 입력("이 영화는")을 쓴다. head 0은 d_out 64칸 중 앞 16칸이다(view(B, T, H, D)의 첫 구간).
+# Day 4 함수 scaled_dot_product_attention에 head 0의 query, key, value를 직접 넣어 E18의 head 0 weight와 같은지도 본다.
+if ckpt18.exists():
+    att19 = blk18.att
+    Hd19 = att19.head_dim
+    with torch.no_grad():
+        x19 = blk18.norm1(h18)                                                  # (1, 4, 64) attention에 들어가는 벡터
+        Q19, K19, V19 = att19.W_query(x19), att19.W_key(x19), att19.W_value(x19)
+        q19, k19, v19 = Q19[..., :Hd19], K19[..., :Hd19], V19[..., :Hd19]       # head 0
+        ctx19, w19 = scaled_dot_product_attention(q19, k19, v19, att19.mask[:4, :4])
+    print("E19 shape: x", tuple(x19.shape), "| query, key, value 각각", tuple(Q19.shape), "| head 0", tuple(q19.shape))
+    print('E19 "는"의 x 앞 4칸', r3(x19[0, -1, :4]))
+    print('E19 "는"의 query 앞 4칸', r3(Q19[0, -1, :4]), "| key 앞 4칸", r3(K19[0, -1, :4]), "| value 앞 4칸", r3(V19[0, -1, :4]))
+    print('E19 Day 4 함수로 계산한 head 0 "는"의 weight', r3(w19[0, -1]),
+          "| E18(MultiHeadAttention)과 최대 차이", f"{(w19[0] - w18[0, 0]).abs().max().item():.1e}")
+    for j in range(4):
+        print("E19 token", j, "의 value 앞 4칸 (head 0)", r3(v19[0, j, :4]))
+    print('E19 "는"의 context_vec 앞 4칸 (head 0, out_proj 전)', r3(ctx19[0, -1, :4]),
+          "| weight @ value를 직접 더한 값과 최대 차이", f"{(ctx19[0, -1] - (w19[0, -1, :, None] * v19[0]).sum(0)).abs().max().item():.1e}")
+else:
+    print("E19 건너뜀: data/smoke_ckpt.pth 없음")

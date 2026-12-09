@@ -3,15 +3,16 @@
 실행: python images/build_overview.py <출력 폴더>
   → overview-flow.html, overview-flow-dark.html (SVG가 들어 있는 HTML)
 PNG는 이 HTML의 SVG를 브라우저(헤드리스 Chrome, 2배 해상도)로 캡처해 만든다.
+가장자리 테두리는 SVG에 들어 있다. 테두리를 넣기 전에 캡처한 PNG에는 다시 캡처하지 않고 같은 값의 테두리만 덧그렸다.
 """
 import sys, unicodedata, pathlib
 
 OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).parent)
 
 SKINS = {
-    "light": dict(paper="#ffffff", ink="#191919", muted="#666666", soft="#666666", accent="#257de0",
+    "light": dict(frame="#d1d9e0", paper="#ffffff", ink="#191919", muted="#666666", soft="#666666", accent="#257de0",
                   rgb_ink="25,25,25", rgb_muted="102,102,102", rgb_acc="37,125,224", step_fill="#ffffff", tint=0.10),
-    "dark":  dict(paper="#0d1117", ink="#efefef", muted="#9c9c9c", soft="#9c9c9c", accent="#338ced",
+    "dark":  dict(frame="#3d444d", paper="#0d1117", ink="#efefef", muted="#9c9c9c", soft="#9c9c9c", accent="#338ced",
                   rgb_ink="239,239,239", rgb_muted="156,156,156", rgb_acc="51,140,237", step_fill="#1c2128", tint=0.16),
 }
 SANS = "'Geist', 'Noto Sans KR', 'Noto Sans CJK KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif"
@@ -60,6 +61,8 @@ def build(mode):
         add(f'<marker id="{mid}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="{col}"/></marker>')
     add('</defs>')
     add(f'<rect width="100%" height="100%" fill="{S["paper"]}"/>')
+    # 가장자리의 회색 테두리. make_figs.py의 frame()과 같은 색·굵기·모서리다(PNG 1520px 기준 2.2px, 반지름 14px).
+    add(f'<rect x="1.2" y="1.2" width="{W - 2.4}" height="{H - 2.4}" rx="7" fill="none" stroke="{S["frame"]}" stroke-width="1.1"/>')
 
     # column eyebrows
     for x, lab in zip(COLX, ("DATA", "MODEL", "USE")):

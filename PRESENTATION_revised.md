@@ -2,7 +2,7 @@
 
 > Week14-15 「AI 이해하기」 두 번째 과제 · 류선우
 >
-> 코드 기준: branch `RyuSunwoo/mini_GPT_LLM`, 커밋 [`750fe93`][repo-sha] · 실행 결과 기준: 커밋 `fdde738`의 [`gpt-lab.ipynb`][nb] 셀 출력. 두 커밋의 `src/`는 같다.
+> <sub>코드 기준: branch `RyuSunwoo/mini_GPT_LLM`, 커밋 [`750fe93`][repo-sha] · 실행 결과 기준: 커밋 `fdde738`의 [`gpt-lab.ipynb`][nb] 셀 출력. 두 커밋의 `src/`는 같다.</sub>
 
 **한눈에 보기**
 
@@ -53,7 +53,7 @@ flowchart LR
     classDef default fill:transparent,stroke:#257de0,stroke-width:1.5px
 ```
 
-탑-다운 복습은 Day의 핵심 질문에 내 말로 먼저 답하고, 꼬리 질문과 작은 실험으로 틀린 부분을 고친 뒤 한 문단으로 정리하는 방식이다.
+**탑-다운 복습**: 핵심 질문에 내 말로 먼저 답한다 → 꼬리 질문과 작은 실험으로 틀린 부분을 고친다 → 한 문단으로 정리한다.
 
 ---
 
@@ -66,7 +66,13 @@ flowchart LR
   <img src="images/overview-flow-light.png" alt="전체 흐름. 텍스트가 BPE tokenizer(Day 2)와 GPTDatasetV1(Day 3)을 거쳐 input과 target이 되고, Embedding(Day 3)과 TransformerBlock(Day 4~6)을 지나 out_head에서 logits (B, T, V)가 된다(Day 7). logits는 cross entropy loss, greedy 생성(Day 7), 분류 head(Day 8) 세 곳에 쓰인다" width="100%">
 </picture>
 
-모델이 배우는 일은 **"지금까지의 token을 보고 다음 token 맞히기"** 하나다. 그림의 왼쪽 열은 텍스트를 그 문제의 입력과 정답으로 바꾸고, 가운데 열은 점수(logits)를 만들고, 오른쪽 열은 그 logits를 세 곳(loss, 생성, 분류)에 쓴다.
+모델이 배우는 일은 **"지금까지의 token을 보고 다음 token 맞히기"** 하나다.
+
+- **왼쪽 열**: 텍스트를 입력과 정답으로 바꾼다.
+
+- **가운데 열**: 입력에서 점수(logits)를 만든다.
+
+- **오른쪽 열**: logits를 loss, 생성, 분류 세 곳에 쓴다.
 
 | Day | 주제 | 교재 | 직접 구현한 것 | 테스트 | 커밋 |
 | ---: | --- | --- | --- | --- | --- |
@@ -93,7 +99,7 @@ flowchart LR
 >
 > **구현한 부분**: `get_pair_counts`, `merge_pair`, `train`의 병합 루프
 >
-> **필요한 이유**: 모델은 숫자만 받는다. 임베딩 표와 출력 층의 크기가 vocabulary 크기로 고정되므로, 텍스트를 **유한한 token ID**로 바꿔야 표에서 행을 꺼낼 수 있다.
+> **필요한 이유**: 모델은 숫자만 받고, 임베딩 표와 출력 층의 크기는 vocabulary 크기로 고정된다. 그래서 텍스트를 **유한한 token ID**로 바꿔야 한다.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day2-dark.png">
@@ -153,16 +159,16 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
 
 <br/>
 
-### 🧪 테스트 결과
+### 🧪 테스트 결과 - 테스트 케이스: `test_merges_match_hand_calculation`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/bpe-merge-dark.png">
   <img src="images/bpe-merge-light.png" alt="aaabdaaabac를 병합하는 과정. 병합 1에서 (a, a) 4회로 260 = aa, 병합 2에서 2회 동률이라 ID가 작은 (a, b)로 261 = ab, 병합 3에서 262 = aaab. encode 결과는 262, 104, 262, 101, 103" width="100%">
 </picture>
 
-**테스트 케이스 `test_merges_match_hand_calculation`**: 병합 2의 동률(2회)에서 ID가 작은 `(a, b)`를 골라야 merge 순서가 손계산과 같아진다.
+병합 2의 동률(2회)에서 ID가 작은 `(a, b)`를 골라야 merge 순서가 손계산과 같아진다.
 
-`pytest tests/test_bpe.py`: 17 passed (셀 10)
+`pytest tests/test_bpe.py`: **17 passed** (셀 10)
 
 <details>
 <summary>나머지 확인 항목</summary>
@@ -188,7 +194,7 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
 >
 > **구현한 부분**: `GPTDatasetV1`의 슬라이딩 윈도
 >
-> **필요한 이유**: 다음 token 맞히기를 학습하려면 (입력, 정답) 쌍이 있어야 하고, attention은 순서를 모르므로 위치 정보를 더해 줘야 한다.
+> **필요한 이유**: 다음 token 맞히기를 학습하려면 (입력, 정답) 쌍이 있어야 한다. attention은 순서를 모르므로 위치 정보도 더해 줘야 한다.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day3-dark.png">
@@ -222,7 +228,7 @@ for i in range(0, len(token_ids) - max_length, stride):
     target_slice = token_ids[i + 1 : (i + max_length) + 1]
 ```
 
-- 시작 위치를 `len(token_ids) - max_length` 앞에서 끊는 이유: target은 input보다 한 칸 뒤라서 token이 하나 더 필요하다.
+- 시작 위치는 `len(token_ids) - max_length` **앞에서 끊는다**. target이 한 칸 뒤라서 token이 하나 더 필요하다.
 
 <details>
 <summary>세부 내용 더 보기</summary>
@@ -239,16 +245,16 @@ for i in range(0, len(token_ids) - max_length, stride):
 
 <br/>
 
-### 🧪 테스트 결과
+### 🧪 테스트 결과 - 테스트 케이스: `test_number_of_samples`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day3-dark.png">
   <img src="images/test-day3-light.png" alt="test_number_of_samples. token ID 0부터 32까지 33개를 max_length 8, stride 8로 자른다. 샘플 0은 input 0부터 7과 target 1부터 8, 샘플 1은 input 8부터 15와 target 9부터 16, 샘플 2는 input 16부터 23과 target 17부터 24, 샘플 3은 input 24부터 31과 target 25부터 32이다. 샘플은 4개이고 마지막 target은 32에서 끝난다." width="100%">
 </picture>
 
-**테스트 케이스 `test_number_of_samples`**: token 33개를 `max_length` 8, `stride` 8로 자르면 샘플이 정확히 4개여야 한다(보조 실험 E12).
+token 33개를 `max_length` 8, `stride` 8로 자르면 샘플이 정확히 4개여야 한다(보조 실험 E12).
 
-`pytest tests/test_dataset.py`: 6 passed (셀 15)
+`pytest tests/test_dataset.py`: **6 passed** (셀 15)
 
 <details>
 <summary>나머지 확인 항목</summary>
@@ -291,6 +297,13 @@ for i in range(0, len(token_ids) - max_length, stride):
 
 - score 행렬의 **행은 query, 열은 key**다. 그래서 softmax는 행 방향(`dim=-1`)으로 한다.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/qkv-roles-dark.png">
+  <img src="images/qkv-roles-light.png" alt="학습된 Smoke 모델 첫 블록에서 이 영화는의 마지막 token 는의 벡터 x(앞 4칸 -0.374, 1.565, 0.393, -0.664)가 서로 다른 Linear 세 개를 지나 query(-0.479, 1.144, -0.887, 0.100), key(1.243, -0.012, -0.411, -0.455), value(0.679, -0.347, -0.444, 0.045)가 된다. query는 다른 token의 key와 점곱해 score를 만들고, key는 다른 token의 query와 점곱되고, value는 weight만큼 곱해져 새 벡터에 들어간다" width="100%">
+</picture>
+
+<sub>노트북 셀 40이 저장한 Smoke checkpoint에서 뽑은 값이다(보조 실험 E19). Linear 세 개(`W_query`, `W_key`, `W_value`)는 Day 5의 `MultiHeadAttention`에 있고, Day 4 함수는 이 세 벡터를 입력으로 받는다.</sub>
+
 <details>
 <summary>계산 순서 전체 보기 (shape 포함)</summary>
 
@@ -315,7 +328,7 @@ flowchart LR
   <img src="images/sqrt-d-scaling-light.png" alt="D = 64에서 query 하나가 key 5개에 준 weight. sqrt(D)로 나누면 0.129, 0.102, 0.365, 0.117, 0.287로 퍼지고, 나누지 않으면 0, 0, 0.873, 0, 0.127로 한 칸에 쏠린다" width="100%">
 </picture>
 
-**`sqrt(D)`로 나누는 이유**: 점곱은 D개 항의 합이라 D가 클수록 커지고, 그대로 두면 softmax가 한 칸에 쏠려 gradient가 사라진다.
+**`sqrt(D)`로 나누는 이유**: 점곱은 D개 항의 합이라 D가 클수록 커진다. softmax가 한 칸에 쏠리면 gradient가 사라진다.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/mask-fill-dark.png">
@@ -323,6 +336,15 @@ flowchart LR
 </picture>
 
 **mask를 `-inf`로 채우는 이유**: 0은 "보지 마라"가 아니라 "보통 정도의 관련"이다. `exp(0) = 1`이라 weight를 받는다.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/weighted-sum-dark.png">
+  <img src="images/weighted-sum-light.png" alt="같은 모델의 head 0에서 token 는의 새 벡터를 만드는 계산. weight 0.395, 0.217, 0.227, 0.160을 네 token의 value에 곱해 더한다. value 앞 4칸은 이가 -0.820, -0.257, -0.605, 0.855, 공백과 영의 첫 byte가 -0.540, -0.524, -0.612, 0.560, 영의 나머지와 화가 -0.619, 0.087, 0.624, -0.377, 는이 0.679, -0.347, -0.444, 0.045이고, 더한 새 벡터는 -0.473, -0.251, -0.302, 0.381이다" width="100%">
+</picture>
+
+**새 벡터를 만드는 방법**: value에 weight를 곱해 더한다. weight가 큰 token의 value가 더 많이 섞인다.
+
+<sub>Day 4 함수에 head 0의 query, key, value를 넣어 계산했다(보조 실험 E19). weight 행은 Day 5 그림의 head 0과 같은 값이다.</sub>
 
 <br/>
 
@@ -354,16 +376,16 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 
 <br/>
 
-### 🧪 테스트 결과
+### 🧪 테스트 결과 - 테스트 케이스: `test_matches_hand_calculation`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day4-dark.png">
   <img src="images/test-day4-light.png" alt="test_matches_hand_calculation. 입력 x는 [1, 0], [0, 1], [1, 1]이다. 내적한 score는 [1, 0, 1], [0, 1, 1], [1, 1, 2]이다. sqrt(2)로 나누고 softmax를 하면 weight는 [0.401, 0.198, 0.401], [0.198, 0.401, 0.401], [0.248, 0.248, 0.503]이다. 테스트 기대값과의 최대 차이는 0이고 각 행의 합은 1이다." width="100%">
 </picture>
 
-**테스트 케이스 `test_matches_hand_calculation`**: 작은 입력(T = 3, D = 2)의 weight가 손계산과 같은지 본다(보조 실험 E11).
+작은 입력(T = 3, D = 2)의 weight가 손계산과 같은지 본다(보조 실험 E11).
 
-`pytest tests/test_attention_practice.py`: 10 passed (셀 23)
+`pytest tests/test_attention_practice.py`: **10 passed** (셀 23)
 
 <details>
 <summary>나머지 확인 항목</summary>
@@ -407,18 +429,30 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 - causal mask는 각 위치가 **자기와 앞쪽만** 보게 한다.
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/head-weights-dark.png">
+  <img src="images/head-weights-light.png" alt="학습된 Smoke 모델 첫 블록에서 이 영화는의 마지막 token 는이 네 token에 준 weight. head 0은 0.395, 0.217, 0.227, 0.160으로 이에 가장 크고, head 1은 0.249, 0.145, 0.318, 0.288로 영화 쪽에, head 2는 0.208, 0.207, 0.179, 0.406, head 3은 0.217, 0.208, 0.216, 0.359로 자기 자신에 가장 크다" width="100%">
+</picture>
+
+<sub>노트북 셀 40이 저장한 Smoke checkpoint에서 뽑은 값이다(보조 실험 E18).</sub>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/head-concat-dark.png">
+  <img src="images/head-concat-light.png" alt="head별 결과를 합치는 순서. 위에서 아래로, head 0부터 head 3까지 각각 (T, 16)인 결과 네 개를 이어 붙여 (T, 64)를 만들고, out_proj를 지나 context_vec (T, 64)가 된다. Smoke는 head_dim 16 × head 4개 = emb_dim 64다" width="100%">
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/head-split-dark.png">
   <img src="images/head-split-light.png" alt="(1, 3, 4) tensor를 head 2개로 나누는 두 방법. 곧바로 view(B, H, T, D)하면 head 0에 0 1, 2 3, 10 11이 들어가 token 0의 뒤 절반이 위치 1에 놓인다. view(B, T, H, D) 뒤 transpose하면 head 0에 0 1, 10 11, 20 21이 위치 순서대로 모인다" width="100%">
 </picture>
 
-곧바로 `(B, H, T, D)`로 `view`하면 **오류 없이 token이 섞인다**. shape는 맞아서 테스트 없이는 알아차리기 어렵다.
+곧바로 `view`해도 **오류가 나지 않는다**. shape는 맞아서 테스트 없이는 알아차리기 어렵다.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/causal-mask-weights-dark.png">
   <img src="images/causal-mask-weights-light.png" alt="MultiHeadAttention head 0의 attention weight 5 × 5. causal_mask=True에서는 대각선 위쪽이 모두 0이고 query 위치 1의 행은 0.43, 0.57, 0, 0, 0이다. causal_mask=False에서는 같은 행이 0.17, 0.23, 0.22, 0.21, 0.16으로 미래 위치도 weight를 받는다" width="100%">
 </picture>
 
-mask를 켜면 대각선 위쪽(미래 칸)의 weight가 모두 0이 된다(셀 26).
+<sub>셀 26의 출력이다. 대각선 위쪽이 미래 칸이다.</sub>
 
 <br/>
 
@@ -458,16 +492,16 @@ context_vec = self.out_proj(context_vec)
 
 <br/>
 
-### 🧪 테스트 결과
+### 🧪 테스트 결과 - 테스트 케이스: `test_changing_future_does_not_change_past`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day5-dark.png">
   <img src="images/test-day5-light.png" alt="test_changing_future_does_not_change_past. 길이 8 입력에서 위치 5, 6, 7만 바꿨다. causal mask를 켜면 위치 0부터 4까지의 출력 차이는 0이고 위치 5, 6, 7은 0.208, 0.224, 0.293이다. mask를 끄면 모든 위치가 0.225에서 0.348까지 달라진다." width="100%">
 </picture>
 
-**테스트 케이스 `test_changing_future_does_not_change_past`**: 뒤쪽 token(위치 5\~7)만 바꿔도 앞쪽 위치(0\~4)의 출력이 같아야 한다. mask를 끄면 모든 위치가 달라진다(보조 실험 E13, seed 0).
+뒤쪽 token(위치 5\~7)만 바꿔도 앞쪽 위치(0\~4)의 출력이 같아야 한다. mask를 끄면 모든 위치가 달라진다(보조 실험 E13, seed 0).
 
-`pytest tests/test_attention.py`: 12 passed (셀 25)
+`pytest tests/test_attention.py`: **12 passed** (셀 25)
 
 <details>
 <summary>나머지 확인 항목</summary>
@@ -509,14 +543,16 @@ context_vec = self.out_proj(context_vec)
 | FeedForward (GELU) | 선형 계산은 쌓아도 하나로 합쳐짐 | 4배로 넓혀 비선형 변환 후 원래 크기로 |
 | 숏컷 | 입력 쪽 층의 gradient가 0에 가까워짐 | 층을 통과한 결과에 원래 입력을 그대로 더함 |
 
-LayerNorm은 숏컷 길이 아니라 옆길 입구에만 있다(pre-LN). 입력과 출력의 shape `(B, T, C)`가 같아서 블록을 N번 쌓을 수 있다.
+- LayerNorm은 숏컷 길이 아니라 **옆길 입구**에만 있다(pre-LN).
+
+- 입력과 출력의 shape `(B, T, C)`가 같아서 **블록을 N번 쌓을 수 있다**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/shortcut-gradient-dark.png">
   <img src="images/shortcut-gradient-light.png" alt="5층 신경망의 층별 weight gradient. 숏컷이 없으면 입력 쪽부터 0.0002, 0.0001, 0.0007, 0.0014, 0.0050이고, 숏컷이 있으면 0.2217, 0.2069, 0.3290, 0.2666, 1.3259다" width="100%">
 </picture>
 
-덧셈은 역전파에서 gradient를 그대로 복사해 양쪽으로 보낸다. 숏컷이 없을 때 층 1의 gradient(0.0002)는 있을 때(0.2217)의 약 천분의 일이다(보조 실험 E5).
+덧셈은 역전파에서 **gradient를 그대로 복사해** 양쪽으로 보낸다. 숏컷이 없으면 층 1의 gradient가 약 천분의 일이 된다(0.2217 → 0.0002, 보조 실험 E5).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/gelu-relu-dark.png">
@@ -561,16 +597,16 @@ x = x + shortcut
 
 <br/>
 
-### 🧪 테스트 결과
+### 🧪 테스트 결과 - 테스트 케이스: `test_shortcut_keeps_input_when_sublayers_output_zero`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day6-dark.png">
   <img src="images/test-day6-light.png" alt="test_shortcut_keeps_input_when_sublayers_output_zero. 어텐션 sublayer와 피드 포워드 sublayer의 출력을 0으로 만들면 숏컷으로 더해진 x만 남아 블록 출력이 입력과 같다. 입력 x[0, 0, :4]와 블록 출력[0, 0, :4]는 모두 -0.712, 0.977, -0.771, 1.351이다. 0으로 만들기 전에는 차이가 최대 0.9였다." width="100%">
 </picture>
 
-**테스트 케이스 `test_shortcut_keeps_input_when_sublayers_output_zero`**: 두 sublayer의 출력을 0으로 만들면, 숏컷으로 더해진 x만 남아 블록 출력이 입력과 같아야 한다(보조 실험 E14, seed 0).
+두 sublayer의 출력을 0으로 만들면, 숏컷으로 더해진 x만 남아 블록 출력이 입력과 같아야 한다(보조 실험 E14, seed 0).
 
-`pytest tests/test_model.py -k "LayerNorm or FeedForward or TransformerBlock"`: 13 passed (셀 31)
+`pytest tests/test_model.py -k "LayerNorm or FeedForward or TransformerBlock"`: **13 passed** (셀 31)
 
 <details>
 <summary>나머지 확인 항목</summary>
@@ -705,18 +741,18 @@ idx = torch.cat((idx, idx_next), dim=1)
 
 <br/>
 
-### 🧪 테스트 결과
+### 🧪 테스트 결과 - 테스트 케이스: `test_target_position_alignment`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day7-dark.png">
   <img src="images/test-day7-light.png" alt="test_target_position_alignment. logits shape은 (3, 8, 200)이다. 각 위치 logits의 argmax를 그 위치의 정답으로 두면 loss는 3.947이고, 같은 정답을 다른 위치와 짝지으면 5.317이다. 무작위 추측의 loss ln(200)은 5.298이다." width="100%">
 </picture>
 
-**테스트 케이스 `test_target_position_alignment`**: 각 위치의 argmax를 그 위치의 정답으로 두면 loss가 작고, 다른 위치와 짝지으면 `ln(200)` 수준으로 올라간다. 펼칠 때 순서가 어긋나면 여기서 걸린다(보조 실험 E15, seed 0).
+각 위치의 argmax를 그 위치의 정답으로 두면 loss가 작고, 다른 위치와 짝지으면 `ln(200)` 수준으로 올라간다. 펼칠 때 순서가 어긋나면 여기서 걸린다(보조 실험 E15, seed 0).
 
-`pytest tests/test_model.py tests/test_train.py`: 28 passed (셀 36)
+`pytest tests/test_model.py tests/test_train.py`: **28 passed** (셀 36)
 
-초기 loss와 tiny-batch overfit(셀 38, 39)은 [3. 검증 결과](#s3)에, Smoke 학습과 생성(셀 40, 41)은 [4. 규모별 실행](#s4)에 있다.
+<sub>초기 loss와 tiny-batch overfit(셀 38, 39)은 [3. 검증 결과](#s3)에, Smoke 학습과 생성(셀 40, 41)은 [4. 규모별 실행](#s4)에 있다.</sub>
 
 <sub>[↑ 진행 순서로](#s1)</sub>
 
@@ -730,7 +766,7 @@ idx = torch.cat((idx, idx_next), dim=1)
 >
 > **구현한 부분**: `prepare_for_classification`, `last_token_logits`
 >
-> **필요한 이유**: backbone은 사전 학습에서 "문장을 읽고 문맥 벡터를 만드는 법"을 이미 배웠다. 그대로 쓰고 맨 끝만 바꾸면, 적은 가중치만 학습해 문장 분류에 재사용할 수 있다.
+> **필요한 이유**: backbone은 "문장을 읽고 문맥 벡터를 만드는 법"을 이미 배웠다. **맨 끝만 바꾸면** 적은 가중치만 학습해 문장 분류에 쓸 수 있다.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day8-dark.png">
@@ -809,16 +845,16 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 
 <br/>
 
-### 🧪 테스트 결과
+### 🧪 테스트 결과 - 테스트 케이스: `test_uses_last_non_pad_position`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day8-dark.png">
   <img src="images/test-day8-light.png" alt="test_uses_last_non_pad_position. token 5, 6, 7 뒤에 pad를 3개 붙인 입력과 5개 붙인 입력을 비교한다. last_token_logits는 두 입력 모두 위치 2를 읽어 [-0.0482, -0.0922]로 같다. 교재의 [:, -1, :]는 pad 자리를 읽어 [-0.2593, 0.5525]와 [0.0177, 0.1752]로 다르다." width="100%">
 </picture>
 
-**테스트 케이스 `test_uses_last_non_pad_position`**: 같은 문장에 pad만 더 붙여도 logits가 같아야 한다. 교재의 `[:, -1, :]`를 그대로 쓰면 pad 자리를 읽어 실패한다(보조 실험 E16).
+같은 문장에 pad만 더 붙여도 logits가 같아야 한다. 교재의 `[:, -1, :]`는 여기서 실패한다(보조 실험 E16).
 
-`pytest tests/test_finetune.py`: 11 passed (셀 45)
+`pytest tests/test_finetune.py`: **11 passed** (셀 45)
 
 <details>
 <summary>나머지 확인 항목</summary>
@@ -833,7 +869,7 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 
 </details>
 
-분류 학습 결과는 [4. 규모별 실행](#s4)에 있다.
+<sub>분류 학습 결과는 [4. 규모별 실행](#s4)에 있다.</sub>
 
 <sub>[↑ 진행 순서로](#s1)</sub>
 
@@ -845,9 +881,11 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 
 ### ① 전체 테스트: 84 passed
 
-`python tools/selfcheck.py --all`의 결과다. Day별 수는 [1. 8일 진행 순서](#s1)의 표에 있다. Day 6의 13개는 Day 7의 28개에 포함되므로 합계는 17 + 6 + 10 + 12 + 28 + 11 = 84다.
+| Day 2 | Day 3 | Day 4 | Day 5 | Day 6·7 | Day 8 | 합계 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 17 | 6 | 10 | 12 | 28 | 11 | **84** |
 
-<sub>Day별 수는 노트북 셀 출력(셀 10, 15, 23, 25, 31, 36, 45)이고, 전체 합계는 커밋 `750fe93`의 코드를 Windows 로컬에서 다시 실행한 결과다.</sub>
+<sub>`python tools/selfcheck.py --all`의 결과다. Day 6의 13개는 Day 7의 28개에 포함된다. Day별 수는 노트북 셀 출력(셀 10, 15, 23, 25, 31, 36, 45)이고, 전체 합계는 커밋 `750fe93`의 코드를 Windows 로컬에서 다시 실행한 결과다.</sub>
 
 <br/>
 
@@ -873,7 +911,9 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
   <img src="images/tiny-batch-overfit-light.png" alt="batch 2 × 길이 8 하나를 200 step 반복한 loss. step 0에서 5.718, step 50에서 0.0134, 최종 0.0030. 기준선 ln 300 = 5.704" width="100%">
 </picture>
 
-batch 하나를 반복해 외우게 했다(셀 39). step 0, 50, 100, 150에서 5.7183, 0.0134, 0.0063, 0.0041이었고 200 step 뒤에는 0.0030이다. token shift에서 loss까지의 계산과 gradient가 끊기지 않았는지 확인하는 디버깅 절차이고, 일반화 성능은 알려 주지 않는다.
+batch 하나를 반복해 외우게 했다(셀 39). **token shift에서 loss까지의 계산과 gradient가 끊기지 않았는지** 확인하는 디버깅 절차다. 일반화 성능은 알려 주지 않는다.
+
+<sub>step 0, 50, 100, 150에서 5.7183, 0.0134, 0.0063, 0.0041이었고 200 step 뒤에는 0.0030이다.</sub>
 
 <br/>
 
@@ -884,14 +924,23 @@ batch 하나를 반복해 외우게 했다(셀 39). step 0, 50, 100, 150에서 5
   <img src="images/nomask-loss-light.png" alt="무작위 token으로 400 step 학습한 결과. mask를 켜면 학습 loss 5.333, 처음 보는 데이터 loss 5.953, 생성 조건 loss 5.958로 기준선 5.69 근처다. mask를 끄면 학습 loss 0.204, 처음 보는 데이터 loss 0.219로 낮지만 생성 조건 loss는 9.268로 치솟는다" width="100%">
 </picture>
 
+- 위치 `t`의 정답은 입력의 `t+1`번째 token이다. mask가 없으면 그 칸이 보여서 모델은 예측 대신 **옆 칸을 베끼는 법**을 배운다.
+
+- 그래서 배울 것이 없는 무작위 데이터인데도 loss가 0.204까지 내려간다.
+
+- 베낄 칸이 없는 **생성 조건에서는 9.268로 무너진다**.
+
+<details>
+<summary>수치 표와 조건</summary>
+
 | 무작위 token, 400 step | 학습 loss | 처음 보는 데이터 loss | 생성 조건 loss |
 | --- | ---: | ---: | ---: |
 | mask 켬 | 5.333 | 5.953 | 5.958 |
 | mask 끔 | 0.204 | 0.219 | 9.268 |
 
-<sub>기준선은 `ln(296)` = 5.690이다. "생성 조건"은 앞 16개 token만 넣고 마지막 위치로 17번째 token을 맞히는 것이다.</sub>
+기준선은 `ln(296)` = 5.690이다. "생성 조건"은 앞 16개 token만 넣고 마지막 위치로 17번째 token을 맞히는 것이다.
 
-위치 `t`의 정답은 입력의 `t+1`번째 token이다. mask가 없으면 그 칸이 보이므로 모델은 예측 대신 **옆 칸을 베끼는 법**을 배운다. 배울 것이 없는 무작위 데이터인데도 loss가 0.204까지 내려가고, 베낄 칸이 없는 생성 조건에서는 9.268로 무너진다.
+</details>
 
 직접 만든 짧은 리뷰 문장으로 300 step 학습했을 때도 같은 현상이 나타났다.
 
@@ -910,6 +959,8 @@ batch 하나를 반복해 외우게 했다(셀 39). step 0, 50, 100, 150에서 5
 
 # 4. 규모별 실행
 
+### 사전 학습 loss: 기준값에서 1.20\~1.27 내려갔다
+
 | 규모 | vocab | context | parameter 수 | step | 실행 범위 | train loss | validation loss |
 |---|---:|---:|---:|---:|---|---|---|
 | Smoke | 300 | 32 | 140,160 | 67 | 1 epoch 끝까지 | 5.750 → 4.556 | 5.802 → 4.434 |
@@ -920,6 +971,12 @@ batch 하나를 반복해 외우게 했다(셀 39). step 0, 50, 100, 150에서 5
   <source media="(prefers-color-scheme: dark)" srcset="images/scale-loss-dark.png">
   <img src="images/scale-loss-light.png" alt="Smoke, Light, Basic의 사전 학습 loss를 세 칸으로 나란히 그린 그림. 세 규모 모두 train과 validation loss가 기준선 ln(V) 근처에서 출발해 함께 내려간다. 마지막 validation loss는 기준선보다 Smoke 1.27(5.704 → 4.434), Light 1.27(6.908 → 5.633), Basic 1.20(8.006 → 6.805) 낮다" width="100%">
 </picture>
+
+- 세 규모 모두 validation loss가 마지막 평가까지 내려갔다. **과대적합은 아직 보이지 않는다.**
+
+- vocabulary 크기가 다르면 loss 값끼리는 비교할 수 없다. 그래서 **기준값 `ln(V)`에서 내려온 폭**으로 본다(Smoke 1.27, Light 1.27, Basic 1.20).
+
+<sub>Smoke는 셀 40, Light는 셀 49, Basic은 셀 52의 출력이다. 내려온 폭은 validation loss 기준이다(Smoke 5.704 → 4.434, Light 6.908 → 5.633, Basic 8.006 → 6.805).</sub>
 
 <details>
 <summary>실행 환경과 조건</summary>
@@ -936,90 +993,54 @@ batch 하나를 반복해 외우게 했다(셀 39). step 0, 50, 100, 150에서 5
 
 </details>
 
-<br/>
-
-### Smoke (1 epoch) (셀 40)
-
 <details>
 <summary>step별 loss</summary>
+
+**Smoke** (셀 40)
 
 | step | 0 | 20 | 40 | 60 |
 | --- | ---: | ---: | ---: | ---: |
 | train loss | 5.750 | 4.825 | 4.483 | 4.556 |
 | validation loss | 5.802 | 4.879 | 4.498 | 4.434 |
 
-</details>
-
-두 loss 모두 `ln(300)` 근처에서 출발해 함께 내려갔다. validation loss가 끝까지 내려가서 과대적합은 아직 아니다.
-
-**생성 예시 (Smoke, 1 epoch 학습 직후)**
-
-| 항목 | 값 |
-| --- | --- |
-| prompt | `이 영화는` (token 4개: 268, 260, 295, 272) |
-| 생성 방식 | greedy (`generate_text_simple`, 새 token 40개, `context_size` 32) |
-| 결과 | 길이 4 → 44. `이 영화는� �������� ��� ������ …` (셀 41) |
-
-길이가 44까지 늘어난 것으로 context(32)를 넘어도 앞을 잘라 가며 이어 붙인다는 것을 확인했다. `�`가 많은 이유는 Smoke vocabulary에 글자 하나를 온전히 담은 token이 적고, 67 step만 학습한 모델이 byte 조각을 글자 경계에 맞게 잇지 못하기 때문이다.
-
-<br/>
-
-### Light (5 epoch) (셀 49)
-
-<details>
-<summary>step별 loss</summary>
+**Light** (셀 49)
 
 | step | 0 | 100 | 200 | 300 | 400 | 500 | 600 | 700 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | train loss | 7.058 | 6.249 | 6.236 | 6.199 | 6.064 | 5.858 | 5.687 | 5.440 |
 | validation loss | 7.064 | 6.307 | 6.284 | 6.239 | 6.155 | 5.996 | 5.825 | 5.633 |
 
-</details>
-
-- `ln(1000)` = 6.908 근처에서 출발해 두 loss가 함께 내려갔다.
-
-- greedy 생성(셀 56, prompt `이 영화는`, 새 token 40개):
-
-  ```text
-  이 영화는건가 있는 이영화는건는 이야기 영화. 계 그리고에 이야기
-  정말이는건
-  정말이 있는건가 있었다면 계이가
-  ```
-
-- Smoke는 거의 `�`였지만 Light는 "정말", "이야기", "있는" 같은 글자와 단어 조각이 나온다. 문장은 아직 되지 않는다.
-
-<br/>
-
-### Basic (2 epoch) (셀 52)
-
-<details>
-<summary>step별 loss</summary>
+**Basic** (셀 52)
 
 | step | 0 | 200 | 400 | 600 |
 | --- | ---: | ---: | ---: | ---: |
 | train loss | 8.156 | 7.290 | 7.220 | 6.759 |
 | validation loss | 8.162 | 7.303 | 7.235 | 6.805 |
 
-step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 떨어져 아직 내려가는 중이다. 784 step(2 epoch)으로는 학습이 덜 끝났다.
+Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 떨어져 아직 내려가는 중이다. 784 step(2 epoch)으로는 학습이 덜 끝났다. train과 validation의 차이는 0.05 안쪽이다.
 
 </details>
 
-- `ln(3000)` = 8.006 근처에서 출발해 두 loss가 함께 내려갔다. train과 validation의 차이가 0.05 안쪽이라 과대적합은 보이지 않는다.
+<br/>
 
-- vocabulary 크기가 달라 loss 값을 규모끼리 그대로 비교할 수는 없다. 그래서 출발 기준값 `ln(V)`에서 얼마나 내려왔는지로 보면, validation loss 기준으로 Smoke는 1.27(5.704 → 4.434), Light는 1.27(6.908 → 5.633), Basic은 1.20(8.006 → 6.805) 내려왔다.
+### 생성: 깨진 글자 → 단어 조각 → 구절
 
-- 학습 중 생성(epoch 끝마다 `generate_text_simple`로 greedy, prompt `이 영화는`, 새 token 50개):
+| 규모 | `이 영화는` 뒤에 greedy로 생성한 결과 | 관찰 |
+| --- | --- | --- |
+| Smoke (1 epoch) | `이 영화는� �������� ��� ������ …` | 대부분 깨진 글자(`�`)다 |
+| Light (5 epoch) | `이 영화는건가 있는 이영화는건는 이야기 영화. 계 그리고에 이야기`<br/>`정말이는건`<br/>`정말이 있는건가 있었다면 계이가` | "정말", "이야기", "있는" 같은 **단어 조각**이 나온다. 문장은 아직 되지 않는다 |
+| Basic (1 epoch) | `이 영화는가고가고이해이나이나이 이에가고이가고한가고이가지이 이에고도는가 …` | "가고"를 되풀이한다 |
+| Basic (2 epoch) | `이 영화는 잘한 느낌을 보고 그려운거운거운가...이 아니라, 이것은 이지. 정말 재미있다. 그려한건, 이것이면 이것은거운거운 영화..정말 잘한 느낌을` | "잘한 느낌을 보고", "정말 재미있다."처럼 띄어쓰기와 문장부호가 맞는 **구절**이 나온다. 문장 전체의 뜻은 아직 이어지지 않는다 |
 
-  | 시점 | 결과 |
-  | --- | --- |
-  | 1 epoch 뒤 | `이 영화는가고가고이해이나이나이 이에가고이가고한가고이가지이 이에고도는가 …` |
-  | 2 epoch 뒤 | `이 영화는 잘한 느낌을 보고 그려운거운거운가...이 아니라, 이것은 이지. 정말 재미있다. 그려한건, 이것이면 이것은거운거운 영화..정말 잘한 느낌을` |
+- **Smoke에 `�`가 많은 이유**: vocabulary에 글자 하나를 온전히 담은 token이 적고, 67 step만 학습해 byte 조각을 글자 경계에 맞게 잇지 못한다.
 
-- 1 epoch 뒤에는 "가고"를 되풀이하지만, 2 epoch 뒤에는 "잘한 느낌을 보고", "정말 재미있다." 같은 띄어쓰기와 문장부호가 맞는 구절이 나온다. `�`는 나오지 않았다. 문장 전체의 뜻은 아직 이어지지 않는다.
+- **Smoke의 생성 길이 4 → 44**: context(32)를 넘어도 앞을 잘라 가며 이어 붙인다는 것을 확인했다.
+
+<sub>모두 `generate_text_simple`의 greedy 결과다. Smoke는 새 token 40개(셀 41, `context_size` 32, prompt는 token 4개: 268, 260, 295, 272), Light는 40개(셀 56), Basic은 epoch 끝마다 50개(셀 52)를 생성했다. Basic에서는 `�`가 나오지 않았다.</sub>
 
 <br/>
 
-### 감성 분류 (Smoke backbone 셀 47, Light backbone 셀 50)
+### 감성 분류: 아직 찍는 수준 근처 (Smoke 49.69%, Light 56.25%)
 
 | backbone | 학습 | train loss | validation loss | validation 정확도 |
 | --- | --- | --- | --- | ---: |
@@ -1031,11 +1052,11 @@ step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 떨어져
   <img src="images/clf-light-loss-light.png" alt="Light backbone 감성 분류의 loss와 정확도. train loss는 0.797에서 0.480으로 내려가지만 validation loss는 0.848에서 0.712로 ln 2 = 0.693 근처에 머문다. epoch별 정확도는 train 60.00%, 62.50%, 67.50%, validation 53.75%, 56.56%, 56.25%다" width="100%">
 </picture>
 
-- **Smoke backbone**: validation 정확도 49.69%는 둘 중 하나를 찍는 수준이고, loss도 `ln(2)` = 0.693 근처다. **분류를 배웠다고 볼 수 없다.** 이 실행은 성능이 아니라 train·eval loop가 끝까지 도는지 확인한 것이다.
+- **Smoke backbone**: 49.69%는 둘 중 하나를 찍는 수준이고, loss도 `ln(2)` = 0.693 근처다. **분류를 배웠다고 볼 수 없다.** train·eval loop가 끝까지 도는지만 확인했다.
 
-- **Light backbone**: validation 정확도 56.25%는 Smoke backbone보다 높지만, 아직 찍는 수준(50%)을 조금 넘는 정도다.
+- **Light backbone**: 56.25%는 Smoke backbone보다 높지만, 찍는 수준(50%)을 조금 넘는 정도다.
 
-- Light backbone의 train loss는 0.797 → 0.480으로 내려갔는데 validation loss는 0.685\~0.731 사이에서 `ln(2)` = 0.693 근처에 머문다. train 정확도만 오르고(60.00% → 67.50%) validation은 따라오지 않아 과대적합 쪽으로 가고 있다.
+- Light backbone은 **과대적합 쪽으로 가고 있다**. train loss는 0.797 → 0.480으로 내려갔는데 validation loss는 `ln(2)` 근처(0.685\~0.731)에 머문다. 정확도도 train만 오른다(60.00% → 67.50%).
 
 | 정답 | Smoke backbone 예측 | Light backbone 예측 | 리뷰 |
 | --- | --- | --- | --- |
@@ -1074,7 +1095,7 @@ step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 떨어져
 
 </details>
 
-<sub>두 실행의 관찰 정확도는 전체 데이터가 아니라 평가 batch 5개(train 80개, validation 320개)로 잰 값이다.</sub>
+<sub>Smoke backbone은 셀 47, Light backbone은 셀 50의 출력이다. 관찰 정확도는 전체 데이터가 아니라 평가 batch 5개(train 80개, validation 320개)로 잰 값이다.</sub>
 
 ---
 
@@ -1090,8 +1111,8 @@ step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 떨어져
 | AI (Claude) | 개념 질문: BPE, 슬라이딩 윈도, 임베딩, attention, `sqrt(D)`, mask, multi-head, LayerNorm, 숏컷, logits, cross entropy, 학습 루프 | 교재의 해당 절을 먼저 읽음 | 핵심 질문에 내 말로 답한 뒤 틀린 부분을 다시 설명. 노트북 실험으로 확인 |
 | AI (Claude) | Day 2: 내가 쓴 `merge_pair`, `train`이 실패한 이유. 정답 코드가 아니라 원인과 힌트만 요청 | 직접 구현하고 pytest 실행 | `test_bpe.py` 17 passed, 손계산과 일치 |
 | AI (Claude) | Day 4: 구현 코드 리뷰(dropout 위치). Day 5: mask를 넘기는 방법 | 직접 구현 | `test_attention_practice.py` 10 passed, `test_attention.py` 12 passed |
-| AI (Claude) | Day 8: `last_token_logits`. 빈칸 4개짜리 실습 스크립트와 단계별 힌트를 받아 한 줄씩 작성. `prepare_for_classification`은 교재 6.5 코드를 바탕으로 쓰고 `in_features`의 뜻과 `emb_dim`을 얻는 힌트를 받음 | 교재 6.5 읽기, `prepare_for_classification` 먼저 작성 | `test_finetune.py` 11 passed <!-- TODO: 실습 스크립트를 직접 실행해 확인한 내용 --> |
-| AI (Claude) | 이 발표 자료와 REPORT.md의 초안 문장, Mermaid 그림, PNG 그림 30종(Day별 테스트 케이스 그림 6종 포함)과 Day 제목 앞의 색 막대, 보조 실험(`images/experiments.py`, `images/experiment_nomask.py`)을 AI가 작성. 작성 지침에 맞춘 보강, 노트북 출력 대조, 중복·어색한 문장 첨삭도 AI(Claude Code)가 함 | 대화에서 내가 답한 내용과 저장소 코드·노트북 출력을 재료로 줌 | <!-- TODO: 읽고 고친 부분, 수치를 노트북과 대조한 방법 --> |
+| AI (Claude) | Day 8 `last_token_logits`: 빈칸 4개짜리 실습 스크립트와 단계별 힌트를 받아 한 줄씩 작성<br/>Day 8 `prepare_for_classification`: 교재 6.5 코드를 바탕으로 쓰고, `in_features`의 뜻과 `emb_dim`을 얻는 힌트를 받음 | 교재 6.5 읽기, `prepare_for_classification` 먼저 작성 | `test_finetune.py` 11 passed <!-- TODO: 실습 스크립트를 직접 실행해 확인한 내용 --> |
+| AI (Claude) | 이 발표 자료와 REPORT.md에서 AI가 작성한 것<br/>• 문장: 초안, 작성 지침에 맞춘 보강, 노트북 출력 대조, 중복·어색한 문장 첨삭(Claude Code)<br/>• 그림: Mermaid 그림, PNG 그림 35종(Day별 테스트 케이스 그림 6종 포함), Day 제목 앞의 색 막대<br/>• 실험: 보조 실험(`images/experiments.py`, `images/experiment_nomask.py`) | 대화에서 내가 답한 내용과 저장소 코드·노트북 출력을 재료로 줌 | <!-- TODO: 읽고 고친 부분, 수치를 노트북과 대조한 방법 --> |
 
 [repo-sha]: https://github.com/Jungle-week14-team4/gpt-lab/tree/750fe93cd0be01dedbc852d0b64850bdd53fa8e8
 [nb]: https://github.com/Jungle-week14-team4/gpt-lab/blob/fdde7380c2fdae5871a4d516e8d110792cebdb2c/gpt-lab.ipynb
