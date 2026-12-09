@@ -6,7 +6,8 @@
 >
 > <sub>코드 기준: branch `RyuSunwoo/mini_GPT_LLM`, 커밋 [`750fe93`][repo-sha] · 실행 결과 기준: 커밋 `fdde738`의 [`gpt-lab.ipynb`][nb] 셀 출력. 두 커밋의 `src/`는 같다.</sub>
 
-**한눈에 보기**
+<details>
+<summary><b>한눈에 보기</b></summary>
 
 | 항목 | 결과 |
 | --- | --- |
@@ -16,6 +17,8 @@
 | tiny-batch overfit | 5.718 → 0.0030 (200 step) |
 | 사전 학습 validation loss | Smoke 5.802 → 4.434 · Light 7.064 → 5.633 · Basic 8.162 → 6.805 |
 | 감성 분류 validation 정확도 | Smoke backbone 49.69% · Light backbone 56.25% |
+
+</details>
 
 **목차**
 
@@ -34,11 +37,13 @@
 
 # 0. 반·팀원과 진행 방식
 
-| 반 | 팀명 | 팀원 | 구현·리뷰 방식 |
-|---|---|---|---|
-| <!-- TODO: 반 --> | <!-- TODO: 팀명 --> | <!-- TODO: 팀원 --> | <!-- TODO: 구현·리뷰 방식 --> |
+| 반 | 팀명 | 팀원 |
+|---|---|:---:|
+| 302 | 4팀 | 류선우 |
+| 302 | 4팀 | 이서연 |
+| 302 | 4팀 | 조성준 |
 
-**팀 진행 방식**: 코어타임(21시\~22시)에 각자 공부한 개념을 공유하면서 코드 리뷰를 했다.
+**구현·리뷰 방식** (세 명 모두 같은 방식): 각자 자기 branch에서 Day 2\~8의 TODO를 직접 구현하고, 코어타임(21시\~22시)에 공부한 개념을 공유하면서 서로의 코드를 리뷰했다.
 
 **개인 학습 방식**: Day마다 같은 순서로 진행했다.
 
@@ -157,7 +162,7 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
 
 - **동률이면 ID가 작은 쌍**을 고른다. `>`만 쓰면 아래 손계산의 병합 2가 달라진다.
 
-- **새 ID는 현재 사전 크기**, **새 token은 두 bytes를 이은 값**이다(ID의 합이 아니다).
+- **새 ID는 현재 사전 크기**, **새 token은 두 token의 bytes를 이은 값**이다(ID의 합이 아니다).
 
 <details>
 <summary>세부 내용 더 보기</summary>
@@ -249,8 +254,6 @@ for i in range(0, len(token_ids) - max_length, stride):
 - `stride`는 이웃한 쌍이 겹치는 정도를 정한다.
 
 - Dataset은 쌍 하나를 꺼내 주고, DataLoader가 그 쌍을 batch로 묶고 섞는다.
-
-- target의 각 칸은 같은 위치 input의 바로 다음 token이다.
 
 - 임베딩은 계산이 아니라 가중치 표에서 **행을 꺼내는 일**이다. 절대 위치 임베딩이라 표의 행 수(`context_length`)보다 긴 입력은 넣을 수 없다.
 
@@ -350,7 +353,7 @@ flowchart LR
   <img src="images/sqrt-d-scaling-light.png" alt="D = 64에서 query 하나가 key 5개에 준 weight. 나누지 않으면 0, 0, 0.873, 0, 0.127로 한 칸에 쏠리고, sqrt(D)로 나누면 0.129, 0.102, 0.365, 0.117, 0.287로 퍼진다" width="100%">
 </picture>
 
-**`sqrt(D)`로 나누는 이유**: 점곱은 D개 항의 합이라 D가 클수록 커진다. softmax가 한 칸에 쏠리면 gradient가 사라진다.
+**`sqrt(D)`로 나누는 이유**: 점곱은 D개 항의 합이라 D가 클수록 커진다. 그대로 softmax하면 weight가 한 칸에 쏠리고, 나머지 칸의 gradient가 거의 0이 된다.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/mask-fill-dark.png">
@@ -462,7 +465,7 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
   <img src="images/head-split-light.png" alt="(1, 3, 4) tensor를 head 2개로 나누는 두 방법. 곧바로 view(B, H, T, D)하면 head 0에 0 1, 2 3, 10 11이 들어가 token 0의 뒤 절반이 위치 1에 놓인다. view(B, T, H, D) 뒤 transpose하면 head 0에 0 1, 10 11, 20 21이 위치 순서대로 모인다" width="100%">
 </picture>
 
-곧바로 `view`해도 **오류가 나지 않는다**. shape는 맞아서 테스트 없이는 알아차리기 어렵다.
+`view(B, H, T, D)`로 곧바로 나누면 token 0의 뒤 절반이 위치 1에 놓이는데도 **오류가 나지 않는다**. shape가 맞아서 테스트 없이는 알아차리기 어렵다.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/head-concat-dark.png">
@@ -546,7 +549,7 @@ context_vec = self.out_proj(context_vec)
 >
 > **구현한 부분**: `LayerNorm.forward`, `FeedForward`, `TransformerBlock.forward`
 >
-> **필요한 이유**: attention만 쌓으면 값의 크기가 흔들리고 gradient가 사라진다. 이 세 가지가 블록을 여러 번 쌓아도 학습되게 만든다.
+> **필요한 이유**: attention만 쌓으면 값의 크기가 흔들리고(→ LayerNorm), token마다 비선형 변환이 없고(→ FeedForward), 깊어질수록 gradient가 사라진다(→ 숏컷). 세 가지가 있어야 블록을 여러 번 쌓아도 학습된다.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day6-dark.png">
@@ -608,8 +611,6 @@ x = x + shortcut
 
 <details>
 <summary>세부 내용 더 보기</summary>
-
-- 블록 하나의 순서는 위의 위치 그림대로 `norm1` → `att` → 숏컷 더하기 → `norm2` → `ff` → 숏컷 더하기다(dropout 생략).
 
 - `keepdim=True`로 축을 남겨서 `x`와 바로 빼고 나눌 수 있게 한다.
 
@@ -705,6 +706,25 @@ flowchart LR
 
 아무것도 모르는 모델은 정답 확률이 `1/300`쯤이라 loss가 `ln(300)` = 5.704 근처에서 시작한다. 학습은 **정답 칸**의 확률을 1 쪽으로 끌어올리는 일이다.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/train-step-dark.png">
+  <img src="images/train-step-light.png" alt="학습 한 step. ① zero_grad 뒤 gradient 0개, ② loss 6.349, ③ backward 뒤 정답 칸 logit의 gradient 약 -0.33, ④ clip으로 gradient 전체 크기 5.30에서 1.0, ⑤ step 뒤 loss 4.743. 정답 칸 확률은 위치 0이 0.0038에서 0.0226, 위치 1이 0.0009에서 0.0034, 위치 2가 0.0016에서 0.0087로 올랐다" width="100%">
+</picture>
+
+**한 step의 단계별로 필요한 이유**
+
+- `zero_grad`: PyTorch는 gradient를 계속 더해 쌓는다. 비우지 않으면 지난 step의 gradient가 섞인다.
+
+- `backward`: parameter를 조금 바꿀 때 loss가 얼마나 변하는지(gradient)를 autograd가 140,160개 모두에 대해 구한다.
+
+- clip: gradient가 한 번에 너무 크면 가중치가 크게 튄다. 전체 크기가 1.0을 넘지 않게 줄인다(5.30 → 1.0).
+
+- `step`: gradient 반대 방향으로 가중치를 고친다. 정답 칸 logit의 gradient는 `(정답 확률 - 1) / 위치 수`라 늘 음수여서, step 뒤 정답 칸 logit이 올라간다(위치 0: 0.267 → 1.918).
+
+한 step만으로 loss가 6.349 → 4.743이 됐다.
+
+<sub>`train_model_simple`과 같은 순서로, 위 표와 같은 시작 모델에 AdamW(lr 3e-3)와 clip 1.0을 써서 한 step만 밟았다(보조 실험 E22). ⑤의 0.003은 `out_head.weight`가 바뀐 크기의 평균이다.</sub>
+
 <br/>
 
 ### 💻 구현한 코드
@@ -756,8 +776,6 @@ idx = torch.cat((idx, idx_next), dim=1)
 - greedy는 softmax 없이도 같은 token을 고르고, 같은 입력에는 항상 같은 결과를 낸다.
 
 - `keepdim=True`로 `(B, 1)`을 유지해 `torch.cat`으로 바로 붙인다.
-
-- **학습 루프 순서**: `zero_grad` → loss → `backward` → clip → `step`.
 
 </details>
 
@@ -852,7 +870,7 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 
 - **순서가 중요하다**: 먼저 전부 동결하고, 그다음 `out_head`를 새로 만든다. 새 Linear는 기본으로 학습 가능하다.
 
-- non-pad 개수에서 1을 빼면 마지막 위치다. 전부 pad면 −1이 되므로 `clamp(min=0)`으로 0에 맞춘다.
+- non-pad 개수에서 1을 빼면 마지막 위치다. 전부 pad면 -1이 되므로 `clamp(min=0)`으로 0에 맞춘다.
 
 <details>
 <summary>세부 내용 더 보기</summary>
@@ -913,7 +931,7 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 
 ### ② 학습 전 loss: 5.861 (기준값 `ln(300)` = 5.704)
 
-무작위 token `(4, 16)`으로 계산했다(셀 38). 기준값 근처이므로 초기화와 loss 계산이 정상이다.
+무작위 token `(4, 16)`으로 계산했다(셀 38). 기준값에 가까우므로 학습 전 모델은 300개 후보를 거의 고르게 찍고 있다. 크게 벗어났다면 초기화나 logits를 펼치는 순서를 의심해야 한다.
 
 <br/>
 

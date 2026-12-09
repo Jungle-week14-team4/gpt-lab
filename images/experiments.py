@@ -339,3 +339,39 @@ if ckpt18.exists():
     print('E21 "는"의 첫 Linear 뒤 256칸', r3(a21n))
 else:
     print("E21 건너뜀: data/smoke_ckpt.pth 없음")
+
+# ---- E22. Day 7: 학습 한 step을 단계별로 본 값 (그림 train-step) ----
+# E9와 같은 문장("이 영화는"), 같은 시작 모델(seed 0), 같은 optimizer(AdamW, lr 3e-3)로 한 step만 밟는다.
+# 순서는 train_model_simple과 같다: zero_grad → loss → backward → clip(max_norm 1.0, SMOKE_TRAIN의 grad_clip) → step.
+# logits에 retain_grad를 걸어 정답 칸의 gradient(= (정답 확률 - 1) / 위치 수)도 본다.
+torch.manual_seed(0)
+m22 = GPTModel(SMOKE_CONFIG)
+opt22 = torch.optim.AdamW(m22.parameters(), lr=3e-3)
+def e22_probs():
+    with torch.no_grad():
+        lg = m22(x9)
+    p = torch.softmax(lg, dim=-1)
+    return lg, [p[0, t, y9[0, t]].item() for t in range(3)], F.cross_entropy(lg.flatten(0, 1), y9.flatten()).item()
+lg22a, pc22a, ce22a = e22_probs()
+gnorm = lambda: math.sqrt(sum((p.grad ** 2).sum().item() for p in m22.parameters() if p.grad is not None))
+opt22.zero_grad()
+print("E22 ① zero_grad 뒤 gradient가 있는 parameter 수", sum(p.grad is not None for p in m22.parameters()))
+lg22 = m22(x9); lg22.retain_grad()
+loss22 = F.cross_entropy(lg22.flatten(0, 1), y9.flatten())
+print("E22 ② loss", round(loss22.item(), 4), "| 정답 확률", [round(v, 4) for v in pc22a])
+loss22.backward()
+gc22 = [lg22.grad[0, t, y9[0, t]].item() for t in range(3)]
+print("E22 ③ backward 뒤 gradient 전체 크기", round(gnorm(), 4),
+      "| parameter", sum(p.numel() for p in m22.parameters()), "개 모두 gradient 있음", all(p.grad is not None for p in m22.parameters()))
+print("E22 ③ 정답 칸 logits의 gradient", [round(v, 4) for v in gc22],
+      "| (정답 확률 - 1) / 3", [round((v - 1) / 3, 4) for v in pc22a],
+      "| 위치 0의 정답 아닌 299칸 gradient 합", round(lg22.grad[0, 0].sum().item() - gc22[0], 4))
+total22 = torch.nn.utils.clip_grad_norm_(m22.parameters(), max_norm=1.0)
+print("E22 ④ clip: 전체 크기", round(total22.item(), 4), "→", round(gnorm(), 4))
+w_before = m22.out_head.weight.detach().clone()
+opt22.step()
+print("E22 ⑤ step: out_head.weight가 바뀐 크기 평균", round((m22.out_head.weight.detach() - w_before).abs().mean().item(), 5), "| lr", 3e-3)
+lg22b, pc22b, ce22b = e22_probs()
+print("E22 ⑤ 정답 칸 logit", [round(lg22a[0, t, y9[0, t]].item(), 3) for t in range(3)], "→", [round(lg22b[0, t, y9[0, t]].item(), 3) for t in range(3)])
+print("E22 ⑤ 정답 확률", [round(v, 4) for v in pc22a], "→", [round(v, 4) for v in pc22b])
+print("E22 ⑤ loss", round(ce22a, 4), "→", round(ce22b, 4))

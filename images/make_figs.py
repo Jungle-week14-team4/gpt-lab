@@ -1,4 +1,4 @@
-"""gpt-lab REPORT.md·PRESENTATION.md용 그림 생성 (Day 2~8, 39종 × 라이트·다크).
+"""gpt-lab REPORT.md·PRESENTATION.md용 그림 생성 (Day 2~8, 40종 × 라이트·다크).
 
 수치 출처
   - gpt-lab.ipynb(커밋 f30406f)의 셀 출력: bpe-merge, hangul-bytes, sqrt-d-scaling, causal-mask-weights,
@@ -13,6 +13,7 @@
   - images/experiments.py의 출력 E19(같은 checkpoint에서 token 하나의 query·key·value와 weight × value): qkv-roles, weighted-sum
   - images/experiments.py의 출력 E20(같은 checkpoint에서 query와 key를 점곱한 score): qk-score
   - images/experiments.py의 출력 E21(같은 checkpoint의 FeedForward에서 첫 Linear 뒤 256칸): gelu-relu
+  - images/experiments.py의 출력 E22("이 영화는" 한 문장으로 학습 한 step을 단계별로 본 값): train-step
   - images/experiments.py의 출력(src/ 코드로 다시 계산): mask-fill, head-split, shortcut-gradient,
     last-position, last-nonpad, freeze-params
   - images/experiment_nomask.py의 출력: nomask-loss
@@ -1710,6 +1711,62 @@ def fig_test8(T, path):
 
 FIGS.update({"test-day3": fig_test3, "test-day4": fig_test4, "test-day5": fig_test5,
              "test-day6": fig_test6, "test-day7": fig_test7, "test-day8": fig_test8})
+
+
+# ---------- 20. Day 7: 학습 한 step (zero_grad → loss → backward → clip → step) ----------
+# 값은 images/experiments.py의 E22. "이 영화는" 한 문장, E9와 같은 시작 모델(seed 0), AdamW lr 3e-3, clip 1.0.
+STEP_CARDS = [("①", "zero_grad()", "gradient 0개", "이전 step의\ngradient를 비운다"),
+              ("②", "loss", "6.349", "forward로 logits를 얻고\ncross entropy를 잰다"),
+              ("③", "backward()", "정답 칸 -0.33", "140,160개 parameter\n모두 gradient를 받는다"),
+              ("④", "clip", "5.30 → 1.0", "clip_grad_norm_으로\n전체 크기를 1.0에 맞춘다"),
+              ("⑤", "step()", "loss 4.743", "gradient 반대 방향으로\n0.003씩 고친다")]
+STEP_PROBS = [("위치 0", "정답 260", 0.0038, 0.0226), ("위치 1", "정답 295", 0.0009, 0.0034), ("위치 2", "정답 272", 0.0016, 0.0087)]
+
+
+def rbar(ax, x, y, w, h, col):
+    """test-day7 막대와 같은 방식: 모서리를 둥글린 상자 위에 왼쪽 끝만 직사각형을 덮어, 끝(오른쪽)만 둥글게 보이게 한다."""
+    r = min(0.1, w / 2)
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle=f"round,pad=0,rounding_size={r}", fc=col, ec="none"))
+    ax.add_patch(Rectangle((x, y), min(0.2, w / 2), h, fc=col, ec="none"))
+
+
+def fig_trainstep(T, path):
+    fig, ax = canvas(T, 9, 5.9, (0, 18), (0, 11.8))
+    title(ax, T, 0.5, 11.4, "학습 한 step이 {정답 칸의 확률}을 끌어올린다",
+          '"이 영화는" 한 문장, 학습 전 Smoke 모델(seed 0), AdamW lr 3e-3으로 한 step만 밟은 값 (보조 실험 E22)')
+    # 위: 다섯 단계 카드 (회색 바탕, 테두리 없음)
+    y, h, w, gap, x = 6.75, 2.9, 3.12, 0.38, 0.5
+    for i, (n, name, val, desc) in enumerate(STEP_CARDS):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.18", fc=T["panel"], ec="none"))
+        ax.text(x + 0.25, y + h - 0.38, f"{n} {name}", color=T["ink"], fontsize=10.5, fontweight="bold", va="center")
+        ax.text(x + 0.25, y + h - 1.05, val, color=T["s1"], fontsize=12.5, fontweight="bold", va="center")
+        ax.text(x + 0.25, y + 0.62, desc, color=T["ink2"], fontsize=9, va="center", linespacing=1.4)
+        if i < 4:
+            ax.add_patch(FancyArrowPatch((x + w + 0.05, y + h / 2), (x + w + gap - 0.05, y + h / 2),
+                                         arrowstyle="-|>", mutation_scale=13, lw=1.6, color=T["ink2"]))
+        x += w + gap
+    # 아래: 위치별 정답 칸 확률, step 전(회색) → 후(파랑)
+    ax.text(0.5, 5.35, "정답 칸의 확률: step 전 → 후", color=T["ink"], fontsize=11, fontweight="bold", va="center")
+    x0, xs = 3.6, 13.6 / 0.025
+    for i, (p, ans, a, b) in enumerate(STEP_PROBS):
+        yc = 4.2 - i * 1.35
+        ax.text(0.5, yc, p, color=T["ink"], fontsize=10.5, va="center")
+        ax.text(1.75, yc, ans, color=T["ink2"], fontsize=9.5, va="center")
+        rbar(ax, x0, yc + 0.06, a * xs, 0.34, T["axis"])
+        ax.text(x0 + a * xs + 0.12, yc + 0.23, f"{a:.4f}", color=T["ink2"], fontsize=9, va="center")
+        rbar(ax, x0, yc - 0.4, b * xs, 0.34, T["s1"])
+        ax.text(x0 + b * xs + 0.12, yc - 0.23, f"{b:.4f}", color=T["ink"], fontsize=9, va="center", fontweight="bold")
+    ax.plot([x0, x0], [0.95, 4.75], color=T["axis"], lw=1)
+    lx, ly = 0.5, 0.35
+    for fc, lab in [(T["axis"], "step 전"), (T["s1"], "step 후")]:
+        ax.add_patch(Rectangle((lx, ly), 0.5, 0.3, fc=fc, ec="none"))
+        ax.text(lx + 0.68, ly + 0.15, lab, color=T["ink2"], fontsize=10, va="center")
+        lx += 2.6
+    ax.text(17.5, 0.5, "세 위치 모두 3.8~5.9배, loss 6.349 → 4.743", color=T["ink2"], fontsize=10, va="center", ha="right")
+    save(fig, T, path)
+
+
+FIGS["train-step"] = fig_trainstep
 _unknown = [n for n in ONLY if n not in FIGS]
 if _unknown:
     sys.exit(f"없는 그림 이름: {_unknown}. 가능한 이름: {list(FIGS)}")
