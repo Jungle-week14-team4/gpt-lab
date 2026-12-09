@@ -1,9 +1,11 @@
-"""gpt-lab REPORT.md·PRESENTATION.md용 그림 생성 (Day 2~8, 36종 × 라이트·다크).
+"""gpt-lab REPORT.md·PRESENTATION.md용 그림 생성 (Day 2~8, 38종 × 라이트·다크).
 
 수치 출처
   - gpt-lab.ipynb(커밋 f30406f)의 셀 출력: bpe-merge, hangul-bytes, sqrt-d-scaling, causal-mask-weights,
     attention-arcs, tiny-batch-overfit, smoke-loss
   - gpt-lab.ipynb(커밋 fdde738) 셀 50의 출력: clf-light-loss
+  - gpt-lab.ipynb(커밋 fdde738) 셀 47, 50의 예측 출력: clf-predictions
+  - gpt-lab.ipynb(커밋 fdde738) 셀 41, 56, 52의 생성 출력: generation-samples
   - gpt-lab.ipynb(커밋 fdde738) 셀 40, 49, 52의 출력: scale-loss
   - 과제 문서 예시 [10, 11, 12, 13, 14]: next-token-window
   - images/experiments.py의 출력 E17(노트북 셀 21과 같은 코드로 다시 계산한 score): sqrt-d-scaling의 score 행
@@ -549,6 +551,157 @@ def fig_scale_loss(T, path):
     save(fig, T, path)
 
 
+# ---------- 7-4. 같은 리뷰 5개에 대한 두 backbone의 예측 ----------
+# 노트북 셀 47(Smoke backbone), 셀 50(Light backbone)의 show_predictions 출력. validation 데이터 앞 5개다.
+def fig_clf_pred(T, path):
+    ROWS = [("개재미없다. 감독의 연출력의 한계", "부정", "부정", "긍정"),
+            ("이제서야 보게된 대 명작 연출미가 정말 훌륭하다!!!!!!!!", "긍정", "부정", "긍정"),
+            ("소주미라클을 만들어라", "부정", "긍정", "부정"),
+            ("귀여운 캐릭터들도 많이 나와서 보러 가야 겠어요..", "긍정", "긍정", "긍정"),
+            ("블랙 코미디가 싫어요.", "부정", "긍정", "부정")]
+    names = ["Smoke backbone", "Light backbone"]
+    hit = [sum(r[1] == r[k] for r in ROWS) for k in (2, 3)]                 # [2, 4]
+    fig, ax = canvas(T, 9, 5.0, (0, 18), (0, 10.0))
+    title(ax, T, 0.5, 9.5, f"같은 리뷰 5개에서 Light backbone이 {{{hit[1]}개를 맞혔다}}",
+          f"Smoke backbone은 {hit[0]}개. validation 데이터 앞 5개의 예측 (노트북 셀 47, 50). 표본이 작아 참고용")
+    cx = [11.0, 13.5, 16.2]                                                 # 정답, Smoke, Light 열의 가운데
+    ax.text(0.5, 8.0, "리뷰", color=T["ink2"], fontsize=10, va="center")                # 열 이름 넷은 같은 글자 모양이다
+    for x, name in zip(cx, ["정답"] + names):
+        ax.text(x, 8.0, name, color=T["ink2"], fontsize=10, ha="center", va="center")
+
+    tone = {"부정": T["s2"], "긍정": T["s1"]}                               # 부정 = 계열 2(빨강), 긍정 = 계열 1(파랑)
+
+    def pred(x, y, lab, ok, ha="center"):
+        # 정답과 같은 예측만 라벨 색의 굵은 글씨. 다른 예측은 보조 글자색의 보통 굵기다.
+        ax.text(x, y, lab, color=tone[lab] if ok else T["ink2"], fontsize=11, fontweight="bold" if ok else "normal",
+                ha=ha, va="center")
+
+    ytop, step = 6.95, 1.0
+    for r, row in enumerate(ROWS):
+        y = ytop - r * step
+        ax.plot([0.5, 17.5], [y + step / 2, y + step / 2], color=T["grid"], lw=1)
+        ax.text(0.5, y, row[0], color=T["ink"], fontsize=10.5, va="center")
+        ax.text(cx[0], y, row[1], color=tone[row[1]], fontsize=11, fontweight="bold", ha="center", va="center")
+        for k in (1, 2):
+            pred(cx[k], y, row[k + 1], row[k + 1] == row[1])
+    yb = ytop - 5 * step
+    ax.plot([0.5, 17.5], [yb + step / 2, yb + step / 2], color=T["axis"], lw=1.2)
+    ax.text(cx[0], yb - 0.05, "맞힌 수", color=T["ink2"], fontsize=10, ha="center", va="center")
+    for k in (1, 2):
+        ax.text(cx[k], yb - 0.05, f"{hit[k - 1]} / 5", color=T["ink"], fontsize=13, fontweight="bold", ha="center", va="center")
+    save(fig, T, path)
+
+
+# ---------- 7-5. 같은 prompt에서 규모마다 생성한 문장 ----------
+# 문장은 노트북 셀 41(Smoke), 56(Light), 52(Basic)의 생성 출력이다. «…»로 감싼 곳은 "뜻이 통하는 부분"으로 강조한다.
+GEN_PROMPT = "이 영화는"
+GEN_STAGES = [
+    ("Smoke", "1 epoch", "깨진 글자", "� �������� ��� ������ …"),
+    ("Light", "5 epoch", "단어 조각",
+     "건가 «있는» 이영화는건는 «이야기» 영화. 계 그리고에 «이야기»\n«정말»이는건\n«정말»이 «있는»건가 있었다면 계이가"),
+    ("Basic", "1 epoch", "같은 조각 되풀이", "가고가고이해이나이나이 이에가고이가고한가고이가지이 이에고도는가 …"),
+    ("Basic", "2 epoch", "구절",
+     "«잘한 느낌을 보고» 그려운거운거운가...이 아니라, 이것은 이지. «정말 재미있다.» 그려한건, 이것이면 이것은거운거운 영화..정말 잘한 느낌을"),
+]
+# 글자 모양: (색 이름, 굵게). g = 생성한 글자, h = 강조, x = 깨진 글자(U+FFFD), e = 줄임표
+GEN_STYLE = {"g": ("ink", False), "h": ("s1", True), "x": ("ink2", False), "e": ("ink2", False)}
+_tw_cache = {}
+
+
+def _gen_font(s):
+    """깨진 글자(U+FFFD)는 한글 글꼴에 없어서 matplotlib에 들어 있는 DejaVu Sans로 그린다."""
+    return {"fontfamily": "DejaVu Sans"} if "�" in s else {}
+
+
+def _tw(ax, s, fs, bold):
+    """글자열의 너비(좌표 단위). 끝 공백이 잘리지 않게 "|"를 붙여 재고 뺀다."""
+    x0, x1 = ax.get_xlim()
+    key = (s, fs, bold, ax.bbox.width / abs(x1 - x0))
+    if key not in _tw_cache:
+        rend = ax.figure.canvas.get_renderer()
+        kw = dict(fontsize=fs, fontweight="bold" if bold else "normal", **_gen_font(s))
+        a, b = ax.text(0, 0, s + "|", **kw), ax.text(0, 0, "|", **kw)
+        _tw_cache[key] = (a.get_window_extent(rend).width - b.get_window_extent(rend).width) / key[3]
+        a.remove(); b.remove()
+    return _tw_cache[key]
+
+
+def _gen_segments(text):
+    """«…» 표시와 깨진 글자·줄임표를 (글자열, 모양) 조각으로 나눈다."""
+    out = []
+    for i, part in enumerate(re.split(r"[«»]", text)):
+        if i % 2:
+            out.append((part, "h"))
+        else:
+            out += [(p, "x" if p[0] == "�" else "e" if p[0] == "…" else "g") for p in re.split(r"(�+|…)", part) if p]
+    return out
+
+
+def _gen_wrap(ax, segments, fs, maxw):
+    """글자 단위로 줄을 나눈다. 줄 안에 공백이 있으면 마지막 공백에서 끊는다. 돌려주는 값은 줄마다 [글자열, 모양] 목록."""
+    lines, line, width, last_sp = [], [], 0.0, None
+    for c, st in ((c, st) for t, st in segments for c in t):
+        if c == "\n":
+            lines.append(line); line, width, last_sp = [], 0.0, None
+            continue
+        w = _tw(ax, c, fs, GEN_STYLE[st][1])
+        if width + w > maxw and line:
+            if last_sp is not None and c != " ":
+                lines.append(line[:last_sp]); line = line[last_sp + 1:]
+            else:
+                lines.append(line); line = []
+            width, last_sp = sum(_tw(ax, cc, fs, GEN_STYLE[ss][1]) for cc, ss in line), None
+        if c == " " and not line:
+            continue
+        if c == " ":
+            last_sp = len(line)
+        line.append((c, st)); width += w
+    if line:
+        lines.append(line)
+    merged = []
+    for ln in lines:
+        runs = []
+        for c, st in ln:
+            if runs and runs[-1][1] == st:
+                runs[-1][0] += c
+            else:
+                runs.append([c, st])
+        merged.append(runs)
+    return merged
+
+
+def fig_gen(T, path):
+    fs, lh = 10.5, 0.66
+    fig, ax = canvas(T, 9, 7.5, (0, 18), (0, 15))
+    title(ax, T, 0.5, 14.5, "같은 prompt에서 규모마다 {다른 문장이 나온다}",
+          '"이 영화는" 뒤에 greedy로 생성한 결과 (노트북 셀 41, 56, 52). 강조한 곳 = 뜻이 통하는 부분')
+    box(ax, 0.5, 12.0, 2.6, 1.0, T["tint"], T["s1"], GEN_PROMPT, T["ink"], 11.5, bold=True)
+    ax.text(3.4, 12.5, "prompt", color=T["ink2"], fontsize=10, va="center")
+    xk, xl, xt = 1.2, 2.5, 6.0                          # 줄기, 규모 칸, 문장 칸의 x
+    arrow = dict(arrowstyle="-|>", color=T["ink2"], lw=1.2, shrinkA=0, shrinkB=0, mutation_scale=10)
+    y, ys, seps = 10.6, [], []
+    for name, sub, tag, text in GEN_STAGES:
+        lines = _gen_wrap(ax, _gen_segments(text), fs, 17.5 - xt)
+        ys.append(y); seps.append(y + 0.62)
+        ax.text(xl, y, name, color=T["ink"], fontsize=11.5, fontweight="bold", va="center")
+        ax.text(xl + _tw(ax, name, 11.5, True) + 0.25, y, sub, color=T["ink2"], fontsize=10, va="center")
+        ax.text(xl, y - lh, tag, color=T["ink2"], fontsize=10, va="center")
+        for i, runs in enumerate(lines):
+            x = xt
+            for s, st in runs:
+                col, bold = GEN_STYLE[st]
+                ax.text(x, y - i * lh, s, color=T[col], fontsize=fs, fontweight="bold" if bold else "normal",
+                        va="center", **_gen_font(s))
+                x += _tw(ax, s, fs, bold)
+        y -= max(len(lines) * lh, 2 * lh) + 0.75
+    for yy in seps:                                     # 각 행의 위쪽 줄만 긋는다. 마지막 행 아래에는 긋지 않는다
+        ax.plot([xl, 17.5], [yy, yy], color=T["grid"], lw=1)
+    ax.plot([xk, xk], [ys[-1], 12.0], color=T["ink2"], lw=1.2)
+    for yy in ys:
+        ax.annotate("", xy=(xl - 0.2, yy), xytext=(xk, yy), arrowprops=arrow)
+    save(fig, T, path)
+
+
 # ---------- 8. 한글이 byte를 거쳐 BPE token이 되는 과정 ----------
 def fig_hangul(T, path):
     fig, ax = canvas(T, 9, 4.9, (0, 18), (0, 9.8))
@@ -1008,7 +1161,8 @@ FIGS = {"bpe-merge": fig_bpe, "hangul-bytes": fig_hangul, "next-token-window": f
         "smoke-loss": fig_smoke, "last-nonpad": fig_lastnonpad, "freeze-params": fig_freeze,
         "nomask-loss": fig_nomask, "clf-light-loss": fig_clf_light, "scale-loss": fig_scale_loss,
         "head-weights": fig_headweights, "head-concat": fig_headconcat,
-        "qkv-roles": fig_qkv, "weighted-sum": fig_weightedsum}
+        "qkv-roles": fig_qkv, "weighted-sum": fig_weightedsum, "clf-predictions": fig_clf_pred,
+        "generation-samples": fig_gen}
 FIGS.update({f"where-day{d}": make_where(d) for d in WHERE})
 
 

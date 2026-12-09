@@ -1025,12 +1025,22 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 
 ### 생성: 깨진 글자 → 단어 조각 → 구절
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/generation-samples-dark.png">
+  <img src="images/generation-samples-light.png" alt="prompt 이 영화는 하나에서 네 규모의 생성 결과로 갈라지는 그림. Smoke 1 epoch는 대부분 깨진 글자다. Light 5 epoch는 건가 있는 이영화는건는 이야기 영화. 계 그리고에 이야기, 정말이는건, 정말이 있는건가 있었다면 계이가로, 있는, 이야기, 정말 같은 단어 조각이 나온다. Basic 1 epoch는 가고가고이해이나이나이 이에가고이가고한가고이가지이 이에고도는가로 같은 조각을 되풀이한다. Basic 2 epoch는 잘한 느낌을 보고 그려운거운거운가...이 아니라, 이것은 이지. 정말 재미있다. 그려한건, 이것이면 이것은거운거운 영화..정말 잘한 느낌을로, 잘한 느낌을 보고와 정말 재미있다. 같은 구절이 나온다" width="100%">
+</picture>
+
+<details>
+<summary>표로 보기</summary>
+
 | 규모 | `이 영화는` 뒤에 greedy로 생성한 결과 | 관찰 |
 | --- | --- | --- |
 | Smoke (1 epoch) | `이 영화는� �������� ��� ������ …` | 대부분 깨진 글자(`�`)다 |
 | Light (5 epoch) | `이 영화는건가 있는 이영화는건는 이야기 영화. 계 그리고에 이야기`<br/>`정말이는건`<br/>`정말이 있는건가 있었다면 계이가` | "정말", "이야기", "있는" 같은 **단어 조각**이 나온다. 문장은 아직 되지 않는다 |
 | Basic (1 epoch) | `이 영화는가고가고이해이나이나이 이에가고이가고한가고이가지이 이에고도는가 …` | "가고"를 되풀이한다 |
 | Basic (2 epoch) | `이 영화는 잘한 느낌을 보고 그려운거운거운가...이 아니라, 이것은 이지. 정말 재미있다. 그려한건, 이것이면 이것은거운거운 영화..정말 잘한 느낌을` | "잘한 느낌을 보고", "정말 재미있다."처럼 띄어쓰기와 문장부호가 맞는 **구절**이 나온다. 문장 전체의 뜻은 아직 이어지지 않는다 |
+
+</details>
 
 - **Smoke에 `�`가 많은 이유**: vocabulary에 글자 하나를 온전히 담은 token이 적고, 67 step만 학습해 byte 조각을 글자 경계에 맞게 잇지 못한다.
 
@@ -1058,6 +1068,14 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 
 - Light backbone은 **과대적합 쪽으로 가고 있다**. train loss는 0.797 → 0.480으로 내려갔는데 validation loss는 `ln(2)` 근처(0.685\~0.731)에 머문다. 정확도도 train만 오른다(60.00% → 67.50%).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/clf-predictions-dark.png">
+  <img src="images/clf-predictions-light.png" alt="validation 데이터 앞 5개 리뷰에 대한 두 backbone의 예측. 개재미없다. 감독의 연출력의 한계(정답 부정)는 Smoke 부정, Light 긍정. 이제서야 보게된 대 명작 연출미가 정말 훌륭하다(정답 긍정)는 Smoke 부정, Light 긍정. 소주미라클을 만들어라(정답 부정)는 Smoke 긍정, Light 부정. 귀여운 캐릭터들도 많이 나와서 보러 가야 겠어요(정답 긍정)는 Smoke 긍정, Light 긍정. 블랙 코미디가 싫어요(정답 부정)는 Smoke 긍정, Light 부정. Smoke backbone은 5개 중 2개, Light backbone은 5개 중 4개를 맞혔다" width="100%">
+</picture>
+
+<details>
+<summary>표로 보기</summary>
+
 | 정답 | Smoke backbone 예측 | Light backbone 예측 | 리뷰 |
 | --- | --- | --- | --- |
 | 부정 | 부정 | 긍정 | 개재미없다. 감독의 연출력의 한계 |
@@ -1066,7 +1084,7 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 | 긍정 | 긍정 | 긍정 | 귀여운 캐릭터들도 많이 나와서 보러 가야 겠어요.. |
 | 부정 | 긍정 | 부정 | 블랙 코미디가 싫어요. |
 
-같은 리뷰 5개에서 Smoke backbone은 2개, Light backbone은 4개를 맞혔다. 표본이 작아 참고용이다.
+</details>
 
 <details>
 <summary>학습 설정과 epoch별 수치</summary>
@@ -1112,7 +1130,7 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 | AI (Claude) | Day 2: 내가 쓴 `merge_pair`, `train`이 실패한 이유. 정답 코드가 아니라 원인과 힌트만 요청 | 직접 구현하고 pytest 실행 | `test_bpe.py` 17 passed, 손계산과 일치 |
 | AI (Claude) | Day 4: 구현 코드 리뷰(dropout 위치). Day 5: mask를 넘기는 방법 | 직접 구현 | `test_attention_practice.py` 10 passed, `test_attention.py` 12 passed |
 | AI (Claude) | Day 8 `last_token_logits`: 빈칸 4개짜리 실습 스크립트와 단계별 힌트를 받아 한 줄씩 작성<br/>Day 8 `prepare_for_classification`: 교재 6.5 코드를 바탕으로 쓰고, `in_features`의 뜻과 `emb_dim`을 얻는 힌트를 받음 | 교재 6.5 읽기, `prepare_for_classification` 먼저 작성 | `test_finetune.py` 11 passed <!-- TODO: 실습 스크립트를 직접 실행해 확인한 내용 --> |
-| AI (Claude) | 이 발표 자료와 REPORT.md에서 AI가 작성한 것<br/>• 문장: 초안, 작성 지침에 맞춘 보강, 노트북 출력 대조, 중복·어색한 문장 첨삭(Claude Code)<br/>• 그림: Mermaid 그림, PNG 그림 35종(Day별 테스트 케이스 그림 6종 포함), Day 제목 앞의 색 막대<br/>• 실험: 보조 실험(`images/experiments.py`, `images/experiment_nomask.py`) | 대화에서 내가 답한 내용과 저장소 코드·노트북 출력을 재료로 줌 | <!-- TODO: 읽고 고친 부분, 수치를 노트북과 대조한 방법 --> |
+| AI (Claude) | 이 발표 자료와 REPORT.md에서 AI가 작성한 것<br/>• 문장: 초안, 작성 지침에 맞춘 보강, 노트북 출력 대조, 중복·어색한 문장 첨삭(Claude Code)<br/>• 그림: Mermaid 그림, PNG 그림 37종(Day별 테스트 케이스 그림 6종 포함), Day 제목 앞의 색 막대<br/>• 실험: 보조 실험(`images/experiments.py`, `images/experiment_nomask.py`) | 대화에서 내가 답한 내용과 저장소 코드·노트북 출력을 재료로 줌 | <!-- TODO: 읽고 고친 부분, 수치를 노트북과 대조한 방법 --> |
 
 [repo-sha]: https://github.com/Jungle-week14-team4/gpt-lab/tree/750fe93cd0be01dedbc852d0b64850bdd53fa8e8
 [nb]: https://github.com/Jungle-week14-team4/gpt-lab/blob/fdde7380c2fdae5871a4d516e8d110792cebdb2c/gpt-lab.ipynb
