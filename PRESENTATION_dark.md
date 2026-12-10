@@ -390,7 +390,7 @@ flowchart LR
 
 **새 벡터를 만드는 방법**: value에 weight를 곱해 더한다. weight가 큰 token의 value가 더 많이 섞인다.
 
-<sub>Day 4 함수에 head 0의 query, key, value를 넣어 계산했다(보조 실험 E19). weight는 Day 5 그림의 head 0과 같다.</sub>
+<sub>Day 4 함수에 head 0의 query, key, value를 넣어 계산했다(보조 실험 E19). weight는 Day 5의 head별 weight 그림에 있는 head 0과 같다.</sub>
 
 <br/>
 
@@ -483,13 +483,6 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 - causal mask는 미래 칸의 weight를 0으로 만들어, 각 위치가 **자기와 앞쪽만** 보게 한다.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/head-weights-dark.png">
-  <img src="images/head-weights-light.png" alt="학습된 Smoke 모델 첫 블록에서 하다가는의 마지막 token 는이 네 token에 준 weight. head 0은 0.224, 0.499, 0.150, 0.126으로 다에 가장 크고, head 1은 0.264, 0.172, 0.309, 0.255로 가에, head 2는 0.244, 0.226, 0.098, 0.432, head 3은 0.227, 0.244, 0.190, 0.339로 자기 자신에 가장 크다" width="100%">
-</picture>
-
-<sub>노트북 셀 40이 저장한 Smoke checkpoint에서 뽑은 값이다(보조 실험 E18).</sub>
-
-<picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/head-split-dark.png">
   <img src="images/head-split-light.png" alt="(1, 3, 4) tensor를 head 2개로 나누는 두 방법. 곧바로 view(B, H, T, D)하면 head 0에 0 1, 2 3, 10 11이 들어가 token 0의 뒤 절반이 위치 1에 놓인다. view(B, T, H, D) 뒤 transpose하면 head 0에 0 1, 10 11, 20 21이 위치 순서대로 모인다" width="100%">
 </picture>
@@ -497,16 +490,23 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 `view(B, H, T, D)`로 곧바로 나누면 token 0의 뒤 절반이 위치 1에 놓이는데도 **오류가 나지 않는다**. shape가 맞아서 테스트 없이는 알아차리기 어렵다.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/head-concat-dark.png">
-  <img src="images/head-concat-light.png" alt="head별 결과를 합치는 순서. 위에서 아래로, head 0부터 head 3까지 각각 (T, 16)인 결과 네 개를 이어 붙여 (T, 64)를 만들고, out_proj를 지나 context_vec (T, 64)가 된다. Smoke는 head_dim 16 × head 4개 = emb_dim 64다" width="100%">
-</picture>
-
-<picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/causal-mask-weights-dark.png">
   <img src="images/causal-mask-weights-light.png" alt="MultiHeadAttention head 0의 attention weight 5 × 5. causal_mask=False에서는 query 위치 1의 행이 0.17, 0.23, 0.22, 0.21, 0.16으로 미래 위치도 weight를 받고, 대각선 위쪽의 이 미래 칸 10개는 빨간 원으로 표시했다. causal_mask=True에서는 대각선 위쪽이 모두 0이고 같은 행은 0.43, 0.57, 0, 0, 0이다" width="100%">
 </picture>
 
 <sub>셀 26의 출력이다. 대각선 위쪽이 미래 칸이다.</sub>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/head-weights-dark.png">
+  <img src="images/head-weights-light.png" alt="학습된 Smoke 모델 첫 블록에서 하다가는의 마지막 token 는이 네 token에 준 weight. head 0은 0.224, 0.499, 0.150, 0.126으로 다에 가장 크고, head 1은 0.264, 0.172, 0.309, 0.255로 가에, head 2는 0.244, 0.226, 0.098, 0.432, head 3은 0.227, 0.244, 0.190, 0.339로 자기 자신에 가장 크다" width="100%">
+</picture>
+
+<sub>노트북 셀 40이 저장한 Smoke checkpoint에서 뽑은 값이다(보조 실험 E18).</sub>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/head-concat-dark.png">
+  <img src="images/head-concat-light.png" alt="head별 결과를 합치는 순서. 위에서 아래로, head 0부터 head 3까지 각각 (T, 16)인 결과 네 개를 이어 붙여 (T, 64)를 만들고, out_proj를 지나 context_vec (T, 64)가 된다. Smoke는 head_dim 16 × head 4개 = emb_dim 64다" width="100%">
+</picture>
 
 <br/>
 
