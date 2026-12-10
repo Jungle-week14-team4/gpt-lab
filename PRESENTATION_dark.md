@@ -58,6 +58,8 @@ flowchart LR
     classDef default fill:transparent,stroke:#257de0,stroke-width:1.5px
 ```
 
+<kbd>[다음: Day 2 ▶](#day2)</kbd>
+
 **탑-다운 복습**: 핵심 질문에 내 말로 먼저 답한다 → 꼬리 질문과 작은 실험으로 틀린 부분을 고친다 → 한 문단으로 정리한다.
 
 ---
@@ -127,6 +129,8 @@ flowchart LR
   <img src="images/where-day2-light.png" alt="GPT 모델 구조에서 Day 2가 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 토큰화(BPETokenizer) 상자가 강조돼 있다. 아래 줄은 BPETokenizer.train의 예시로, aaabdaaabac의 byte 11개가 3번 병합돼 token 5개 aaab, d, aaab, a, c(262, 104, 262, 101, 103)가 된다. 병합 순서는 260 = aa, 261 = ab, 262 = aaab다" width="100%">
 </picture>
 
+<kbd>[🧪 테스트 결과로 ▼](#test2)</kbd>
+
 <br/>
 
 ### 📖 개념 정리
@@ -148,6 +152,9 @@ flowchart LR
 
 <kbd>📄 [src/bpe.py L131-155][c-train]</kbd> <kbd>[`get_pair_counts`][c-pair]</kbd> <kbd>[`merge_pair`][c-merge]</kbd>
 
+<details>
+<summary>핵심 코드와 설명 보기</summary>
+
 ```python
 if token_pair[pair] > biggest_pair_count or (token_pair[pair] == biggest_pair_count and pair < biggest_pair):
     biggest_pair_count = token_pair[pair]
@@ -165,8 +172,7 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
 
 - **새 ID는 현재 사전 크기**, **새 token은 두 token의 bytes를 이은 값**이다(ID의 합이 아니다).
 
-<details>
-<summary>세부 내용 더 보기</summary>
+**세부 내용**
 
 - 셀 때는 겹쳐도 세고(`[5, 5, 5]` → 2회), 합칠 때는 겹치지 않게 바꾼다(`[99, 5]`).
 
@@ -176,6 +182,8 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
 
 </details>
 
+<a id="test2"></a>
+
 <br/>
 
 ### 🧪 테스트 결과 - 테스트 케이스: `test_merges_match_hand_calculation`
@@ -184,6 +192,8 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
   <source media="(prefers-color-scheme: dark)" srcset="images/bpe-merge-dark.png">
   <img src="images/bpe-merge-light.png" alt="aaabdaaabac를 병합하는 과정. 병합 1에서 (a, a) 4회로 260 = aa, 병합 2에서 2회 동률이라 ID가 작은 (a, b)로 261 = ab, 병합 3에서 262 = aaab. encode 결과는 262, 104, 262, 101, 103" width="100%">
 </picture>
+
+<kbd>[다음: Day 3 ▶](#day3)</kbd>
 
 병합 2의 동률(2회)에서 ID가 작은 `(a, b)`를 골라야 손계산과 같아진다.
 
@@ -220,6 +230,8 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
   <img src="images/where-day3-light.png" alt="GPT 모델 구조에서 Day 3이 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 입력·정답 쌍(GPTDatasetV1) 상자가 강조돼 있고, 임베딩 상자는 관련된 부분으로 옅게 칠해져 있다. 아래 줄은 슬라이딩 윈도의 예시로, token IDs 10, 11, 12, 13, 14를 max_length 3, stride 1로 자르면 시작 0은 input 10, 11, 12와 target 11, 12, 13, 시작 1은 input 11, 12, 13과 target 12, 13, 14가 된다" width="100%">
 </picture>
 
+<kbd>[🧪 테스트 결과로 ▼](#test3)</kbd>
+
 <br/>
 
 ### 📖 개념 정리
@@ -241,6 +253,9 @@ new_token = self.id_to_token[biggest_pair[0]] + self.id_to_token[biggest_pair[1]
 
 <kbd>📄 [src/dataset.py L33-38][c-dataset]</kbd>
 
+<details>
+<summary>핵심 코드와 설명 보기</summary>
+
 ```python
 for i in range(0, len(token_ids) - max_length, stride):
     input_slice = token_ids[i : i + max_length]
@@ -249,8 +264,7 @@ for i in range(0, len(token_ids) - max_length, stride):
 
 - 시작 위치는 `len(token_ids) - max_length` **앞에서 끊는다**. target이 한 칸 뒤라서 token이 하나 더 필요하다.
 
-<details>
-<summary>세부 내용 더 보기</summary>
+**세부 내용**
 
 - `stride`는 이웃한 쌍이 겹치는 정도를 정한다.
 
@@ -260,6 +274,8 @@ for i in range(0, len(token_ids) - max_length, stride):
 
 </details>
 
+<a id="test3"></a>
+
 <br/>
 
 ### 🧪 테스트 결과 - 테스트 케이스: `test_number_of_samples`
@@ -268,6 +284,8 @@ for i in range(0, len(token_ids) - max_length, stride):
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day3-dark.png">
   <img src="images/test-day3-light.png" alt="test_number_of_samples. token ID 0부터 32까지 33개를 max_length 8, stride 8로 자른다. 샘플 0은 input 0부터 7과 target 1부터 8, 샘플 1은 input 8부터 15와 target 9부터 16, 샘플 2는 input 16부터 23과 target 17부터 24, 샘플 3은 input 24부터 31과 target 25부터 32이다. 샘플은 4개이고 마지막 target은 32에서 끝난다." width="100%">
 </picture>
+
+<kbd>[다음: Day 4 ▶](#day4)</kbd>
 
 token 33개를 `max_length` 8, `stride` 8로 자르면 샘플이 정확히 4개여야 한다(보조 실험 E12).
 
@@ -303,6 +321,8 @@ token 33개를 `max_length` 8, `stride` 8로 자르면 샘플이 정확히 4개�
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day4-dark.png">
   <img src="images/where-day4-light.png" alt="GPT 모델 구조에서 Day 4가 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 블록 × N 상자가 강조돼 있다. 아래 줄은 블록 안에서 head 하나가 하는 scaled_dot_product_attention의 계산 순서로, Q·K·V (B, T, D)에서 시작해 score(Q @ K 전치) → mask(미래 칸을 -inf로) → scaling(sqrt(D)로 나눔) → softmax(행의 합 1) → 가중합(weight @ V)을 거쳐 context_vec이 된다" width="100%">
 </picture>
+
+<kbd>[🧪 테스트 결과로 ▼](#test4)</kbd>
 
 <br/>
 
@@ -378,6 +398,9 @@ flowchart LR
 
 <kbd>📄 [src/attention_practice.py L44-55][c-sdpa]</kbd>
 
+<details>
+<summary>핵심 코드와 설명 보기</summary>
+
 ```python
 attn_scores = queries @ keys.transpose(-2, -1)
 masked = attn_scores.masked_fill(mask.bool(), -torch.inf)
@@ -391,14 +414,15 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 
 - 축은 **뒤에서부터** 지정한다(`-2, -1`, `dim=-1`). Day 5에서 4차원 입력에도 그대로 쓰기 위해서다.
 
-<details>
-<summary>세부 내용 더 보기</summary>
+**세부 내용**
 
 - dropout은 value와 곱할 weight에만 적용하고, 반환하는 weight는 dropout 전 값이다.
 
 - 대각선은 가리지 않는다. 가리면 첫 행이 `nan`이 된다.
 
 </details>
+
+<a id="test4"></a>
 
 <br/>
 
@@ -408,6 +432,8 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day4-dark.png">
   <img src="images/test-day4-light.png" alt="test_matches_hand_calculation. 입력 x는 [1, 0], [0, 1], [1, 1]이다. 점곱한 score는 [1, 0, 1], [0, 1, 1], [1, 1, 2]이다. sqrt(D)로 나누고(D = 2) softmax를 하면 weight는 [0.401, 0.198, 0.401], [0.198, 0.401, 0.401], [0.248, 0.248, 0.503]이다. 테스트 기대값과의 최대 차이는 0이고 각 행의 합은 1이다." width="100%">
 </picture>
+
+<kbd>[다음: Day 5 ▶](#day5)</kbd>
 
 작은 입력(T = 3, D = 2)의 weight가 손계산과 같은지 본다(보조 실험 E11).
 
@@ -443,6 +469,8 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day5-dark.png">
   <img src="images/where-day5-light.png" alt="GPT 모델 구조에서 Day 5가 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 블록 × N 상자가 강조돼 있다. 아래 줄은 MultiHeadAttention.forward의 순서로, 입력 x (B, T, d_in)에서 시작해 Q·K·V(Linear 세 개) → head 분리(view → transpose) → Day 4(Day 4 함수를 head마다) → head 결합(transpose → contiguous → view) → out_proj(결과를 섞는다)를 거쳐 context_vec이 된다" width="100%">
 </picture>
+
+<kbd>[🧪 테스트 결과로 ▼](#test5)</kbd>
 
 <br/>
 
@@ -486,6 +514,9 @@ context_vec = attn_weights @ values if dropout is None else dropout(attn_weights
 
 <kbd>📄 [src/attention.py L68-94][c-mha]</kbd>
 
+<details>
+<summary>핵심 코드와 설명 보기</summary>
+
 ```python
 queries = queries.view(batch_size, token_count, self.num_heads, self.head_dim)
 queries = queries.transpose(1, 2)
@@ -503,8 +534,7 @@ context_vec = self.out_proj(context_vec)
 
 - score·mask·softmax는 다시 쓰지 않고 **Day 4 함수를 그대로 부른다**. 마지막 두 축에서만 계산되므로 head마다 for문을 돈 것과 같다.
 
-<details>
-<summary>세부 내용 더 보기</summary>
+**세부 내용**
 
 - mask는 `register_buffer`로 한 번 만들어 두고 `[:T, :T]`로 잘라 쓴다. `causal_mask`가 꺼져 있으면 `None`을 넘긴다.
 
@@ -514,6 +544,8 @@ context_vec = self.out_proj(context_vec)
 
 </details>
 
+<a id="test5"></a>
+
 <br/>
 
 ### 🧪 테스트 결과 - 테스트 케이스: `test_changing_future_does_not_change_past`
@@ -522,6 +554,8 @@ context_vec = self.out_proj(context_vec)
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day5-dark.png">
   <img src="images/test-day5-light.png" alt="test_changing_future_does_not_change_past. 길이 8 입력에서 위치 5, 6, 7만 바꿨다. causal mask를 켜면 위치 0부터 4까지의 출력 차이는 0이고 위치 5, 6, 7은 0.208, 0.224, 0.293이다. mask를 끄면 모든 위치가 0.225에서 0.348까지 달라진다." width="100%">
 </picture>
+
+<kbd>[다음: Day 6 ▶](#day6)</kbd>
 
 뒤쪽 token(위치 5\~7)만 바꿔도 앞쪽 위치(0\~4)의 출력이 같아야 한다. mask를 끄면 모든 위치가 달라진다(보조 실험 E13, seed 0).
 
@@ -556,6 +590,8 @@ context_vec = self.out_proj(context_vec)
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day6-dark.png">
   <img src="images/where-day6-light.png" alt="GPT 모델 구조에서 Day 6이 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 블록 × N 상자가 강조돼 있다. 아래 줄은 트랜스포머 블록 하나의 안쪽(층 정규화 → 마스크드 멀티 헤드 어텐션 → 숏컷 더하기 → 층 정규화 → 피드 포워드 → 숏컷 더하기)이고, 층 정규화 2개(norm1, norm2), 피드 포워드(ff), 숏컷 2개가 강조돼 있다" width="100%">
 </picture>
+
+<kbd>[🧪 테스트 결과로 ▼](#test6)</kbd>
 
 <br/>
 
@@ -593,6 +629,9 @@ context_vec = self.out_proj(context_vec)
 
 <kbd>📄 [`LayerNorm.forward`][c-ln]</kbd> <kbd>[`FeedForward`][c-ff]</kbd> <kbd>[`TransformerBlock.forward`][c-block]</kbd>
 
+<details>
+<summary>핵심 코드와 설명 보기</summary>
+
 ```python
 mean = x.mean(dim=-1, keepdim=True)
 var = x.var(dim=-1, keepdim=True, unbiased=False)
@@ -610,8 +649,7 @@ x = x + shortcut
 
 - `shortcut`은 **두 번 저장한다**. 두 번째는 "입력 + attention 결과"다.
 
-<details>
-<summary>세부 내용 더 보기</summary>
+**세부 내용**
 
 - `keepdim=True`로 축을 남겨서 `x`와 바로 빼고 나눌 수 있게 한다.
 
@@ -621,6 +659,8 @@ x = x + shortcut
 
 **내가 자주 헷갈린 것**: 정규화하는 것도, 숏컷이 더하는 것도 층을 지나가는 **값**이다. 층 안의 **가중치**가 아니다. gradient는 가중치를 얼마나 고칠지 알려 주는 값이다.
 
+<a id="test6"></a>
+
 <br/>
 
 ### 🧪 테스트 결과 - 테스트 케이스: `test_shortcut_keeps_input_when_sublayers_output_zero`
@@ -629,6 +669,8 @@ x = x + shortcut
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day6-dark.png">
   <img src="images/test-day6-light.png" alt="test_shortcut_keeps_input_when_sublayers_output_zero. 어텐션 sublayer와 피드 포워드 sublayer의 출력을 0으로 만들면 숏컷으로 더해진 x만 남아 블록 출력이 입력과 같다. 입력 x[0, 0, :4]와 블록 출력[0, 0, :4]는 모두 -0.712, 0.977, -0.771, 1.351이다. 0으로 만들기 전에는 차이가 최대 0.9였다." width="100%">
 </picture>
+
+<kbd>[다음: Day 7 ▶](#day7)</kbd>
 
 두 sublayer의 출력을 0으로 만들면, 숏컷으로 더해진 x만 남아 블록 출력이 입력과 같아야 한다(보조 실험 E14, seed 0).
 
@@ -663,6 +705,8 @@ x = x + shortcut
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day7-dark.png">
   <img src="images/where-day7-light.png" alt="GPT 모델 구조에서 Day 7이 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 임베딩, 최종 정규화, 출력 층, loss · 생성 상자가 강조돼 있고, 블록 × N 상자는 관련된 부분으로 옅게 칠해져 있다. 아래 줄은 logits (B, T, vocab_size)가 두 곳에 쓰이는 모습이다. calc_loss_batch는 모든 위치로 cross entropy를 계산해 loss를 내고, generate_text_simple은 마지막 위치에서 argmax로 새 token을 골라 뒤에 붙인다" width="100%">
 </picture>
+
+<kbd>[🧪 테스트 결과로 ▼](#test7)</kbd>
 
 <br/>
 
@@ -732,6 +776,9 @@ flowchart LR
 
 <kbd>📄 [`GPTModel.forward`][c-gpt]</kbd> <kbd>[`calc_loss_batch`][c-loss]</kbd> <kbd>[`generate_text_simple`][c-gen]</kbd>
 
+<details>
+<summary>핵심 코드와 설명 보기</summary>
+
 ```python
 input_emb = self.tok_emb(in_idx) + self.pos_emb(torch.arange(in_idx.shape[-1], device=in_idx.device))
 input_emb = self.drop_emb(input_emb)
@@ -759,8 +806,7 @@ idx = torch.cat((idx, idx_next), dim=1)
 
 - 생성할 때 입력을 `context_size`로 자른다. `pos_emb` 표가 32줄뿐이라 길이 33을 넣으면 `IndexError`가 난다(E8).
 
-<details>
-<summary>세부 내용 더 보기</summary>
+**세부 내용**
 
 - `out_head` 전까지는 `(B, T, 64)`가 유지된다. 64는 임베딩 차원, 300은 vocabulary 크기이고, 64 → 300은 확장이 아니라 **변환**이다.
 
@@ -780,6 +826,8 @@ idx = torch.cat((idx, idx_next), dim=1)
 
 </details>
 
+<a id="test7"></a>
+
 <br/>
 
 ### 🧪 테스트 결과 - 테스트 케이스: `test_target_position_alignment`
@@ -788,6 +836,8 @@ idx = torch.cat((idx, idx_next), dim=1)
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day7-dark.png">
   <img src="images/test-day7-light.png" alt="test_target_position_alignment. logits shape은 (3, 8, 200)이다. 각 위치 logits의 argmax를 그 위치의 정답으로 두면 loss는 3.947이고, 같은 정답을 다른 위치와 짝지으면 5.317이다. 무작위 추측의 loss ln(200)은 5.298이다." width="100%">
 </picture>
+
+<kbd>[다음: Day 8 ▶](#day8)</kbd>
 
 각 위치의 argmax를 그 위치의 정답으로 두면 loss가 작고, 다른 위치와 짝지으면 `ln(200)` 수준으로 올라간다. 펼칠 때 순서가 어긋나면 여기서 걸린다(보조 실험 E15, seed 0).
 
@@ -813,6 +863,8 @@ idx = torch.cat((idx, idx_next), dim=1)
   <source media="(prefers-color-scheme: dark)" srcset="images/where-day8-dark.png">
   <img src="images/where-day8-light.png" alt="GPT 모델 구조에서 Day 8이 구현한 곳. 텍스트 → 토큰화 → 입력·정답 쌍 → 임베딩 → 블록 × N → 최종 정규화 → 출력 층 → loss · 생성 흐름에서 출력 층(out_head) 상자가 강조돼 있고, 블록 × N과 최종 정규화 상자는 관련된 부분으로 옅게 칠해져 있다. 아래 줄은 분류용으로 바꾼 두 곳이다. prepare_for_classification은 out_head를 emb_dim → vocab_size에서 emb_dim → num_classes로 교체하고 새 out_head, 마지막 블록, final_norm만 학습한다. last_token_logits는 token 5, 6, 7 뒤에 pad가 붙은 문장에서 마지막 non-pad 위치인 7의 logits만 쓴다" width="100%">
 </picture>
+
+<kbd>[🧪 테스트 결과로 ▼](#test8)</kbd>
 
 <br/>
 
@@ -842,6 +894,9 @@ idx = torch.cat((idx, idx_next), dim=1)
 ### 💻 구현한 코드
 
 <kbd>📄 [`prepare_for_classification`][c-prep]</kbd> <kbd>[`last_token_logits`][c-last]</kbd>
+
+<details>
+<summary>핵심 코드와 설명 보기</summary>
 
 ```python
 for param in model.parameters():
@@ -873,8 +928,7 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 
 - non-pad 개수에서 1을 빼면 마지막 위치다. 전부 pad면 -1이 되므로 `clamp(min=0)`으로 0에 맞춘다.
 
-<details>
-<summary>세부 내용 더 보기</summary>
+**세부 내용**
 
 - `emb_dim`은 config 없이 **기존 `out_head.in_features`** 에서 얻는다.
 
@@ -884,6 +938,8 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 
 </details>
 
+<a id="test8"></a>
+
 <br/>
 
 ### 🧪 테스트 결과 - 테스트 케이스: `test_uses_last_non_pad_position`
@@ -892,6 +948,8 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
   <source media="(prefers-color-scheme: dark)" srcset="images/test-day8-dark.png">
   <img src="images/test-day8-light.png" alt="test_uses_last_non_pad_position. token 5, 6, 7 뒤에 pad를 3개 붙인 입력과 5개 붙인 입력을 비교한다. last_token_logits는 두 입력 모두 위치 2를 읽어 [-0.0482, -0.0922]로 같다. 교재의 [:, -1, :]는 pad 자리를 읽어 [-0.2593, 0.5525]와 [0.0177, 0.1752]로 다르다." width="100%">
 </picture>
+
+<kbd>[다음: 3절 검증 결과 ▶](#s3)</kbd>
 
 같은 문장에 pad만 더 붙여도 logits가 같아야 한다. 교재의 `[:, -1, :]`는 여기서 실패한다(보조 실험 E16).
 
@@ -934,6 +992,8 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 
 무작위 token `(4, 16)`으로 계산했다(셀 38). 기준값에 가까우므로 학습 전 모델은 300개 후보를 거의 고르게 찍고 있다. 크게 벗어났다면 초기화나 logits를 펼치는 순서를 의심해야 한다.
 
+<kbd>[다음: ④ tiny-batch ▶](#v4)</kbd>
+
 <br/>
 
 ### ③ causal mask: 미래 칸의 weight가 0이고, 미래를 바꿔도 과거 출력이 같다
@@ -942,6 +1002,8 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
 | --- | --- | --- |
 | mask를 켜면 미래 칸이 0인가 (셀 26) | 대각선 위쪽이 모두 0, 각 행의 합 1 | [Day 5](#day5)의 weight 그림 |
 | 미래 token을 바꿔도 과거 출력이 같은가 (셀 22, 27) | Day 4 함수, `MultiHeadAttention` 모두 True | [Day 5](#day5)의 테스트 케이스 |
+
+<a id="v4"></a>
 
 <br/>
 
@@ -952,9 +1014,13 @@ return logits[torch.arange(input_batch.shape[0], device=input_batch.device), las
   <img src="images/tiny-batch-overfit-light.png" alt="batch 2 × 길이 8 하나를 200 step 반복한 loss. step 0에서 5.718, step 50에서 0.0134, 최종 0.0030. 기준선 ln 300 = 5.704" width="100%">
 </picture>
 
+<kbd>[다음: ⑤ mask 실험 ▶](#v5)</kbd>
+
 batch 하나를 반복해 외우게 했다(셀 39). **token shift에서 loss까지의 계산과 gradient가 끊기지 않았는지** 확인하는 디버깅 절차다. 일반화 성능은 알려 주지 않는다.
 
 <sub>step 0, 50, 100, 150에서 5.7183, 0.0134, 0.0063, 0.0041이었고 200 step 뒤에는 0.0030이다.</sub>
+
+<a id="v5"></a>
 
 <br/>
 
@@ -964,6 +1030,8 @@ batch 하나를 반복해 외우게 했다(셀 39). **token shift에서 loss까�
   <source media="(prefers-color-scheme: dark)" srcset="images/nomask-loss-dark.png">
   <img src="images/nomask-loss-light.png" alt="무작위 token으로 400 step 학습한 결과. mask를 켜면 학습 loss 5.333, 처음 보는 데이터 loss 5.953, 생성 조건 loss 5.958로 기준선 5.69 근처다. mask를 끄면 학습 loss 0.204, 처음 보는 데이터 loss 0.219로 낮지만 생성 조건 loss는 9.268로 치솟는다" width="100%">
 </picture>
+
+<kbd>[다음: 4절 규모별 실행 ▶](#s4)</kbd>
 
 - 위치 `t`의 정답은 입력의 `t+1`번째 token이다. mask가 없으면 그 칸이 보여서 모델은 예측 대신 **옆 칸을 베끼는 법**을 배운다.
 
@@ -1010,6 +1078,8 @@ batch 하나를 반복해 외우게 했다(셀 39). **token shift에서 loss까�
   <source media="(prefers-color-scheme: dark)" srcset="images/scale-loss-dark.png">
   <img src="images/scale-loss-light.png" alt="Smoke, Light, Basic의 사전 학습 loss를 세 칸으로 나란히 그린 그림. 세 규모 모두 train과 validation loss가 기준선 ln(V) 근처에서 출발해 함께 내려간다. 마지막 validation loss는 기준선보다 Smoke 1.27(5.704 → 4.434), Light 1.27(6.908 → 5.633), Basic 1.20(8.006 → 6.805) 낮다" width="100%">
 </picture>
+
+<kbd>[다음: 생성 ▶](#s4-gen)</kbd>
 
 - 세 규모 모두 validation loss가 마지막 평가까지 내려갔다. **과대적합은 아직 보이지 않는다.**
 
@@ -1060,6 +1130,8 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 
 </details>
 
+<a id="s4-gen"></a>
+
 <br/>
 
 ### 생성: 깨진 글자 → 단어 조각 → 구절
@@ -1068,6 +1140,8 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
   <source media="(prefers-color-scheme: dark)" srcset="images/generation-samples-dark.png">
   <img src="images/generation-samples-light.png" alt="prompt 이 영화는 하나에서 네 규모의 생성 결과로 갈라지는 그림. Smoke 1 epoch는 대부분 깨진 글자다. Light 5 epoch는 건가 있는 이영화는건는 이야기 영화. 계 그리고에 이야기, 정말이는건, 정말이 있는건가 있었다면 계이가로, 있는, 이야기, 정말 같은 단어 조각이 나온다. Basic 1 epoch는 가고가고이해이나이나이 이에가고이가고한가고이가지이 이에고도는가로 같은 조각을 되풀이한다. Basic 2 epoch는 잘한 느낌을 보고 그려운거운거운가...이 아니라, 이것은 이지. 정말 재미있다. 그려한건, 이것이면 이것은거운거운 영화..정말 잘한 느낌을로, 잘한 느낌을 보고와 정말 재미있다. 같은 구절이 나온다" width="100%">
 </picture>
+
+<kbd>[다음: 감성 분류 ▶](#s4-clf)</kbd>
 
 <details>
 <summary>표로 보기</summary>
@@ -1087,6 +1161,8 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 
 <sub>모두 `generate_text_simple`의 greedy 결과다. 새 token은 Smoke 40개(셀 41, prompt 4개 뒤에 붙임), Light 40개(셀 56), Basic은 epoch 끝마다 50개(셀 52)다. Basic에서는 `�`가 나오지 않았다.</sub>
 
+<a id="s4-clf"></a>
+
 <br/>
 
 ### 감성 분류: 아직 찍는 수준 근처 (Smoke 49.69%, Light 56.25%)
@@ -1100,6 +1176,8 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
   <source media="(prefers-color-scheme: dark)" srcset="images/clf-light-loss-dark.png">
   <img src="images/clf-light-loss-light.png" alt="Light backbone 감성 분류의 loss와 정확도. train loss는 0.797에서 0.480으로 내려가지만 validation loss는 0.848에서 0.712로 ln 2 = 0.693 근처에 머문다. epoch별 정확도는 train 60.00%, 62.50%, 67.50%, validation 53.75%, 56.56%, 56.25%다" width="100%">
 </picture>
+
+<kbd>[다음: 5절 번외 ▶](#s5)</kbd>
 
 - **Smoke backbone**: 49.69%는 둘 중 하나를 찍는 수준이고, loss도 `ln(2)` = 0.693 근처다. **분류를 배웠다고 볼 수 없다.** train·eval loop가 끝까지 도는지만 확인했다.
 
@@ -1169,6 +1247,8 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
   <img src="images/env-diff-light.png" alt="같은 seed 42에서 drop_rate 0.0인 Smoke는 장치 난수를 쓰지 않아 세 장치의 결과가 소수점까지 같다(val loss 4.434, 정확도 49.69%). drop_rate 0.1인 Light와 Basic은 dropout mask가 장치마다 달라져 결과가 갈린다(Light 정확도 CPU 56.25%, MPS 59.69%, CUDA 59.38%)" width="100%">
 </picture>
 
+<kbd>[다음: Basic 10 epoch ▶](#s5-basic)</kbd>
+
 - **왜 달라지나**: 장치마다 난수 생성기가 따로 있어, 같은 seed라도 매 step dropout이 끄는 뉴런이 다르다. 그래서 gradient와 가중치가 달라진다.
 
 - **Smoke만 같은 이유**: `drop_rate`가 0.0이라 장치 난수를 쓰지 않는다. 초기화와 shuffle은 장치와 관계없이 CPU 난수로 정해져 소수점까지 같다.
@@ -1234,6 +1314,8 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 | 부동소수점 계산 순서 | dropout을 끄면 CPU와의 차이가 MPS 3.81e-07, CUDA 2.86e-07이다(두 팀원의 실험) |
 
 </details>
+
+<a id="s5-basic"></a>
 
 ### Basic을 GPU로 10 epoch 학습하면 validation loss가 5.491까지 내려간다
 
