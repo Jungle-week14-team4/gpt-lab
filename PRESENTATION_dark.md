@@ -1317,6 +1317,8 @@ Basic은 step 400 → 600 사이에 train loss가 0.46, validation loss가 0.43 
 
 <a id="s5-basic"></a>
 
+<br/>
+
 ### Basic을 GPU로 10 epoch 학습하면 validation loss가 5.491까지 내려간다
 
 과제의 Basic 설정에서 epoch만 2에서 10으로 늘려 내 노트북 GPU(RTX 4050)로 학습했다(93.9초, GPU 메모리 최대 368 MiB).
